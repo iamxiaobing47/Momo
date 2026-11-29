@@ -72,6 +72,20 @@ export function TrashControls({ searchInput, searchRef, onSearchInput }: TrashCo
           value={searchInput}
           onChange={(e) => onSearchInput(e.target.value)}
         />
+        {/* 清除键（2026-11-01）：与列表模式同一个组件语言，见 ListControls 同处注释 */}
+        {searchInput !== '' && (
+          <button
+            type="button"
+            className="momo-input-clear"
+            aria-label={copy.common.clear}
+            onClick={() => {
+              onSearchInput('')
+              searchRef.current?.focus()
+            }}
+          >
+            <Icon name="close" size={12} strokeWidth={1.9} />
+          </button>
+        )}
       </div>
       <TextButton
         // BUG-133a：回收站为空时按钮不可点。旧实现无条件渲染且永不 disabled——

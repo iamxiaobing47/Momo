@@ -90,6 +90,13 @@ export const tags = {
     applyingAdd: 'Adding…',
     applyRemove: 'Remove tags',
     applyAdd: 'Add tags',
+    // ---- Per-card checkbox editor (toggle): current tags start checked, unchecking removes ----
+    /** Footer summary: `Add 1 · remove 2` */
+    summaryToggle: (d: { added: number; removed: number }): string => `Add ${d.added} · remove ${d.removed}`,
+    /** Checked set is identical to the state the dialog opened with */
+    summaryNoChange: 'No changes',
+    applyingToggle: 'Saving…',
+    applyToggle: 'Save tags',
   },
 
   // ---- Write summaries (caps-layer Notices). Full success stays silent — the result

@@ -111,7 +111,7 @@ const _CARD_ACTIONS = [
     render: (c: CardActionCtx) => (
       <button
         className="momo-card-act"
-        aria-label={copy.card.addTag}
+        aria-label={copy.card.editTags}
         onClick={(e) => {
           e.stopPropagation()
           c.onTag?.([c.path], buttonAnchor(e.currentTarget))

@@ -527,7 +527,8 @@ export interface UiState {
   selected: ReadonlySet<string>
   /**
    * 批量标签弹层（卡片操作行与底部批量条共用一份）：null = 关闭；否则 = 作用在
-   * 这批路径上、用哪种模式（add / remove）。会话内 transient，不入 data.json。
+   * 这批路径上、用哪种模式（批量条 add / remove；单卡 toggle = 勾选式增删）。
+   * 会话内 transient，不入 data.json。
    *
    * `at`（2026-10-14 起）= 唤起它的那颗卡片操作按钮相对 `.momo-app` 的落点，
    * **只有单卡那一路给**：弹层据此改走 free 变体、portal 到 `.momo-app` 根，

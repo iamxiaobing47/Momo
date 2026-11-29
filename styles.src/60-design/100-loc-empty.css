@@ -1,8 +1,9 @@
 /* ---- 地点模式空态（F5a；组件 src/ui/shell/EmptyStates.tsx 的 LocationEmpty）----
    外壳复用 .momo-empty（20-panel.css：90px 顶距 / flex 列 / 居中），这里只补
-   三段动作：主 CTA 描边 accent、次按钮幽灵文字钮、frontmatter 示例卡。
-   示例卡是「第三条路」——面板里建一个（CTA）、文件里写一行（这里），
-   两件事都要在不打断浏览的前提下说得清。 */
+   两颗动作：描边 accent 的出口钮、frontmatter 示例卡。
+   示例卡是「第二条路」——文件里写一行，在不打断浏览的前提下说得清。
+   （2026-11-01 去掉了「去给笔记加地点」那颗 CTA，出口只剩一颗，仍沿用
+   原来的描边样式：`.momo-loc-empty-back` 幽灵钮随之删除。） */
 .momo-loc-empty-acts {
   display: flex;
   flex-direction: column;
@@ -37,35 +38,6 @@
 .momo-app .momo-loc-empty-cta:focus-visible {
   outline: 2px solid var(--momo-accent);
   outline-offset: 1px;
-}
-
-/* 次按钮 = 幽灵文字钮：与 .momo-textbtn 同语言（ink-3 → hover ink + surface 底），
-   矮一档（30 vs 顶栏 34）——空态里的动作阶梯比顶栏松。 */
-.momo-app .momo-loc-empty-back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 30px;
-  flex: none;
-  padding: 4px 6px;
-  border: none;
-  border-radius: var(--momo-r-3);
-  background: transparent;
-  color: var(--momo-ink-3);
-  font-family: var(--momo-sans);
-  font-size: var(--momo-fs-2);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-/* hover 底 surface → accent-soft（2026-10-11 用户报「hover 还是看不清」同批）：
-   空态坐在 page 纯白上，surface 只差 4/255。accent-soft 与同批按钮的
-   hover 底统一（雾蓝 15/255）。 */
-.momo-app .momo-loc-empty-back:hover {
-  background: var(--momo-accent-soft);
-  box-shadow: inset 0 0 0 1px var(--momo-ink-6);
-  color: var(--momo-ink);
 }
 
 .momo-loc-empty-fm {

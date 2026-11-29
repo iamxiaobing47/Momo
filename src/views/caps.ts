@@ -246,8 +246,8 @@ export function pickFutureDay(app: import('obsidian').App, colorScheme: string, 
  * `backfilled: true`（过去）或 `scheduled: true`（未来，判据在 service.create）——
  * 再用 Obsidian 原生编辑器打开（与 caps.openNew 同一姿势：写作 / 渲染 / 保存全归
  * Obsidian，插件不封装第二套编辑器）。用户写完关闭标签页，vault 事件把它刷进列表、
- * 归到那一天；当时没写也不怕：痕迹字段让启动清扫放行（见 sweepOneDraft），
- * 不会把用户选的日子静默清掉。
+ * 归到那一天；当时没写就关掉，下次启动会与「新建即弃」一样被当空白草稿清掉——
+ * 空白条目本来就进不了面板，留着占位也走不到（见 sweepOneDraft）。
  */
 async function createBlankAtDay(service: MomoService, day: string): Promise<void> {
   try {

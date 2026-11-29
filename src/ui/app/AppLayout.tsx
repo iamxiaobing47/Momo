@@ -181,7 +181,6 @@ export function AppLayout(props: AppLayoutProps) {
             locGroups={locGroups}
             locView={locView}
             locFilterActive={locFilterActive}
-            onEnterSelectMode={onEnterSelectMode}
             onBackToAll={onBackToAll}
             onClearFilters={onClearFilters}
           />

@@ -5,7 +5,7 @@ import { canonicalTagPath, isValidTag, tagKey } from '../../../momo/tags'
 import { tagNodeMapOf } from '../../../momo/tags'
 import { copy } from '../../../momo/i18n'
 import { PopDialog, PopRow, useFreePopPlacement } from '../../kit'
-import { applyPreview } from './preview'
+import { applyPreview, toggleDiff } from './preview'
 import { candidateRows, pickedEntries, type Row, type TagPickerMode } from './rows'
 
 export type { Row, TagPickerMode } from './rows'
@@ -16,9 +16,15 @@ export type { Row, TagPickerMode } from './rows'
 const POP_W = 328
 const POP_H = 386
 
-// 批量标签弹层（多选工具栏「加标签 / 去标签」＋ 卡片操作行「加标签」）。
-// 同一个组件、两种模式（mode）：`add` 追加标签、`remove` 摘掉标签——两者的
-// 候选来源、计数口径、按钮文案都不同，共用一套骨架与键盘交互。
+// 批量标签弹层（多选工具栏「加标签 / 去标签」＋ 卡片操作行「编辑标签」）。
+// 同一个组件、三种模式（mode）：`add` 追加标签、`remove` 摘掉标签、`toggle`
+// 单卡勾选式编辑（打开时这张卡的标签全部勾上，取消勾选 = 摘掉、勾上新标签 = 添加，
+// 一次「保存标签」把两边的差集一起写盘）。三种模式的候选来源、计数口径、按钮
+// 文案都不同，共用一套骨架与键盘交互。
+//
+// toggle 只服务单卡（卡片操作行那颗按钮，路径恒为 1 条）：批量条仍是 add / remove
+// 两颗按钮，语义不混。为什么单卡要 toggle 而不是再加一颗「去标签」：卡片操作行
+// 已经排了四颗，而「这张卡现在有哪些标签」本来就该在一个列表里同时看见、同时改。
 //
 // 两种挂法（2026-10-14 起，看 props.at）：
 // - **单卡**（卡片操作行「加标签」）：调用方把按钮相对 `.momo-app` 的落点经
@@ -118,8 +124,20 @@ export function BatchTagPicker({
 }) {
   const entries = useUi((s) => s.entries)
   const brandName = useUi((s) => s.brandName)
+  const isRemove = mode === 'remove'
+  const isToggle = mode === 'toggle'
+  const free = at !== undefined
+
+  // toggle 的基线 = 打开弹层那一刻这张卡的标签。之后 entries 刷新（vault 事件、
+  // 别的卡片写盘）不会重置用户的勾选——pending 是「期望集合」，不是每次渲染的派生值。
+  // 弹层按 `key={tagPicker.mode}` 重挂，所以这份初值只在一轮会话里生效一次。
+  const [initialTags] = useState<string[]>(() =>
+    isToggle ? [...(pickedEntries(entries, selected)[0]?.tags ?? [])] : [],
+  )
   const [query, setQuery] = useState('')
-  const [pending, setPending] = useState<string[]>([])
+  // toggle 的 pending = 当前勾选的**期望集合**（初值即现有标签）；add / remove 的
+  // pending 仍是「待处理队列」（空队列）。两套语义在下面统一用 isPending / toggle 这份接好。
+  const [pending, setPending] = useState<string[]>(() => (isToggle ? [...initialTags] : []))
   const [cursor, setCursor] = useState(0)
   const [busy, setBusy] = useState(false)
 
@@ -140,9 +158,6 @@ export function BatchTagPicker({
    */
   const cursorFromHoverRef = useRef(false)
 
-  const isRemove = mode === 'remove'
-  const free = at !== undefined
-
   // free 落点：先量真实尺寸再夹回面板（与另外六个 free 浮层同一把尺，见 kit 的
   // useFreePopPlacement）。below 那一路不传 dialogRef，hook 因此量不到元素、空转。
   const { dialogRef, style } = useFreePopPlacement(at?.x ?? 0, at?.y ?? 0, { w: POP_W, h: POP_H })
@@ -162,11 +177,13 @@ export function BatchTagPicker({
   // 选中的 Momo（按 path 反查索引投影；选中的 path 一定在 entries 里，这里只是防御）
   const picked = useMemo(() => pickedEntries(entries, selected), [entries, selected])
 
-  const rows = useMemo((): Row[] => candidateRows(entries, picked, isRemove, query), [entries, picked, isRemove, query])
+  const rows = useMemo((): Row[] => candidateRows(entries, picked, mode, query), [entries, picked, mode, query])
 
   /** 有建议项时才分组（空选 / 无共现时不白占一个分组标签）；过滤中不分组——搜出来的
-   *  结果再分「建议 / 全部」只会让用户在找一行时多读一句话。 */
-  const hasSuggestion = !isRemove && query.trim() === '' && rows.some((r) => r.score > 0)
+   *  结果再分「建议 / 全部」只会让用户在找一行时多读一句话。toggle 也不分组：勾选式
+   *  编辑里每一行的勾都是「这张卡现在的状态」，再按「常一起出现」切一刀只会让人
+   *  以为建议项默认没选。 */
+  const hasSuggestion = !isRemove && !isToggle && query.trim() === '' && rows.some((r) => r.score > 0)
   // 建议分组的条数 = rows 的前缀长度（rows 按 score 降序，见 rows.ts:95）。
   // D-04 起只用于「全部标签」标题该插在第几行前面；行本身一次 map 走完 rows，
   // 保证 renderRow 拿到的永远是**全局**下标。
@@ -188,15 +205,25 @@ export function BatchTagPicker({
     )
   }
 
-  // 应用预览：算清「这次点下去会改动几条、有几条是空操作」（判定口径见 preview.ts）
-  const { willWrite, nothingToDo } = useMemo(() => applyPreview(picked, pending, isRemove), [picked, pending, isRemove])
+  // 应用预览：算清「这次点下去会改动几条、有几条是空操作」（判定口径见 preview.ts）。
+  // toggle 不用 applyPreview：它没有「待处理队列」，判据是打开时的基线 vs 当前勾选的差集。
+  const basePreview = useMemo(() => applyPreview(picked, pending, isRemove), [picked, pending, isRemove])
+  const diff = useMemo(() => toggleDiff(initialTags, pending), [initialTags, pending])
+  const toggleNoChange = isToggle && diff.added.length === 0 && diff.removed.length === 0
+  const nothingToDo = isToggle ? toggleNoChange : basePreview.nothingToDo
+  const { willWrite } = basePreview
 
   const b = copy.tags.batch
   // 底栏摘要只在「有话说」时出现（v0.9.26）：队列为空时原来挂一句
   // 「选好要加的标签后添加」——那句只是把按钮上的字又说一遍，还让底栏常年
   // 挂着一段话。空了就空着，按钮自己会说话（置灰态 + 动词）。
-  const summary =
-    pending.length === 0
+  // toggle 例外：它没有「空队列」这个状态（勾选集合恒等于当前期望），无改动时
+  // 那句「无改动」正是用户想知道的（否则只会盯着置灰按钮猜哪里没生效）。
+  const summary = isToggle
+    ? toggleNoChange
+      ? b.summaryNoChange
+      : b.summaryToggle({ added: diff.added.length, removed: diff.removed.length })
+    : pending.length === 0
       ? ''
       : nothingToDo
         ? isRemove
@@ -212,6 +239,8 @@ export function BatchTagPicker({
    *  v0.9.0 起口径长句不再进行内 title（原生黑底提示全量移除），
    *  aggregate 信息看底栏摘要「待添加 N 个 · 将改动 M 条」即可。 */
   const rowStat = (hit: number): string => {
+    // toggle 的勾选态已经完整表达「在不在」，右列再写 +N / 已含只会是噪音
+    if (isToggle) return ''
     if (isRemove) return `−${hit}`
     if (picked.length === 0) return ''
     return hit === picked.length ? b.rowHas : `+${picked.length - hit}`
@@ -229,11 +258,18 @@ export function BatchTagPicker({
 
   const apply = async () => {
     const caps = useUi.getState().caps
-    if (!caps || busy || pending.length === 0 || picked.length === 0 || nothingToDo) return
+    if (!caps || busy || picked.length === 0) return
+    if (isToggle ? toggleNoChange : pending.length === 0 || nothingToDo) return
     setBusy(true)
     try {
       const paths = picked.map((e) => e.path)
-      if (isRemove) await caps.removeTags(paths, pending)
+      if (isToggle) {
+        // 两个集合按身份键不相交（同一个键不可能既在基线又在勾选里之外的差集里），
+        // 先后不影响结果；先删是让用户明确摘掉的标签优先落盘——加那一步万一抛错，
+        // 用户的删除意图已经生效。
+        if (diff.removed.length > 0) await caps.removeTags(paths, diff.removed)
+        if (diff.added.length > 0) await caps.addTags(paths, diff.added)
+      } else if (isRemove) await caps.removeTags(paths, pending)
       else await caps.addTags(paths, pending)
       setPending([])
       onClose()
@@ -280,7 +316,7 @@ export function BatchTagPicker({
         // BUG-133b：光标行被禁用时（加模式下这批一条都不写 → allHave && !on），回车不许
         // 绕过禁用态把它塞进待处理队列——鼠标那侧同一行是 `disabled={allHave && !on}`。
         if (row) {
-          const allHave = !isRemove && picked.length > 0 && row.hit === picked.length
+          const allHave = !isRemove && !isToggle && picked.length > 0 && row.hit === picked.length
           if (!(allHave && !isPending(row.path))) toggle(row.path)
         }
       }
@@ -299,8 +335,8 @@ export function BatchTagPicker({
       setCursor((c) => Math.max(0, c - 1))
       return
     }
-    // 输入框为空时退格 = 删掉队列末尾那颗 chip
-    if (e.key === 'Backspace' && query === '' && pending.length > 0) {
+    // 输入框为空时退格 = 删掉队列末尾那颗 chip（toggle 没有 chips 行，退格不碰勾选集合）
+    if (e.key === 'Backspace' && !isToggle && query === '' && pending.length > 0) {
       e.preventDefault()
       setPending((prev) => prev.slice(0, -1))
     }
@@ -339,7 +375,8 @@ export function BatchTagPicker({
     const on = isPending(r.path)
     // 加模式：全都会跳过（写了也是空操作）的行禁用并标「已含」。
     // 去模式不禁用：只要 hit > 0，摘掉它都是真实改动（候选里本来也没有 hit = 0 的）。
-    const allHave = !isRemove && picked.length > 0 && r.hit === picked.length
+    // toggle 不禁用：勾就是「这张卡现在有它」，取消勾是明确的删除意图，哪怕 hit = 1。
+    const allHave = !isRemove && !isToggle && picked.length > 0 && r.hit === picked.length
     return (
       <PopRow
         key={r.key}
@@ -396,25 +433,30 @@ export function BatchTagPicker({
           </button>
           <button
             className="momo-pop-btn momo-pop-btn-primary"
-            disabled={busy || pending.length === 0 || picked.length === 0 || nothingToDo}
+            disabled={busy || picked.length === 0 || (isToggle ? toggleNoChange : pending.length === 0 || nothingToDo)}
             onClick={() => void apply()}
           >
             {busy
-              ? isRemove
-                ? b.applyingRemove
-                : b.applyingAdd
-              : isRemove
-                ? b.applyRemove
-                : b.applyAdd}
+              ? isToggle
+                ? b.applyingToggle
+                : isRemove
+                  ? b.applyingRemove
+                  : b.applyingAdd
+              : isToggle
+                ? b.applyToggle
+                : isRemove
+                  ? b.applyRemove
+                  : b.applyAdd}
           </button>
         </div>
       }
     >
-      {isRemove && (
+      {isRemove || isToggle ? (
         // 去模式唯一的反直觉点：按标签本身匹配，不连带子标签（与侧栏右键「删除标签」同口径）。
-        // 这句不靠控件自明，所以写出来；加模式没有对应的坑，就不写。
+        // 这句不靠控件自明，所以写出来；加模式没有对应的坑，就不写。toggle 里「取消勾选」
+        // 就是这个坑（取消父标签不会顺手摘掉 `父/子`），所以同样常驻。
         <div className="momo-pop-note">{b.noteRemove}</div>
-      )}
+      ) : null}
 
       <input
         autoFocus
@@ -430,7 +472,9 @@ export function BatchTagPicker({
         }}
       />
 
-      {pending.length > 0 && (
+      {/* toggle 不挂 chips 行：它没有「待处理队列」，勾选集合就是整张卡的标签，
+          逐枚 chip 再列一遍会把列表里的信息重复一次。 */}
+      {!isToggle && pending.length > 0 && (
         <div className="momo-pop-pending">
           <span className="momo-pop-qlabel">{isRemove ? b.pendingRemove : b.pendingAdd}</span>
           {pending.map((t) => (

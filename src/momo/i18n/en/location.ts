@@ -68,7 +68,6 @@ export const location = {
   // ---- Empty state (library has zero locations) ----
   emptyTitle: 'No locations yet',
   emptySub: 'Tag entries with locations to filter them by place',
-  emptyCta: 'Add locations to entries',
   emptyBack: 'Browse all entries first',
   /** The frontmatter sample at the bottom of the empty state (hand-writing is the second path) */
   emptyFmHint: 'Or write it straight into a note’s frontmatter:',

@@ -206,12 +206,24 @@
   margin-bottom: 6px;
 }
 
-/* 侧栏「过滤标签」输入：只留布局（外观走 .momo-input）。
-   进 flex 行之后 width: 100% 换成 flex: 1 + min-width: 0：前者在 flex 容器里按
-   basis 算，窄侧栏下会把右侧那枚按钮顶出行外。 */
-.momo-tagfilter {
+/* 输入框 + 清除键的相对定位壳（2026-11-01）：清除键叠在输入框右缘、不占行宽，
+   与顶栏搜索（.momo-search-wrap）同一套外观语言。吃掉剩余宽的角色从 input 上移到
+   这个壳：行里仍是「壳（flex: 1）+ 组合方式按钮（定尺）」两件，布局不变。 */
+.momo-tagfilter-wrap {
+  position: relative;
+  display: flex;
   flex: 1;
   min-width: 0;
+}
+
+/* 侧栏「过滤标签」输入：只留布局（外观走 .momo-input）。
+   进 flex 行之后 width: 100% 换成 flex: 1 + min-width: 0：前者在 flex 容器里按
+   basis 算，窄侧栏下会把右侧那枚按钮顶出行外。
+   右内缩给清除键留位：键出现时才缩会把正文挤得跳一下，始终留位（同 .momo-search）。 */
+.momo-app .momo-tagfilter {
+  flex: 1;
+  min-width: 0;
+  padding-right: 26px;
 }
 
 /* 组合方式按钮（2026-10-12）：与工具行那枚漏斗（.momo-tagbtn-filter）逐字同款压成

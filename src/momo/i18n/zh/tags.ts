@@ -88,6 +88,14 @@ export const tags = {
     applyingAdd: '添加中…',
     applyRemove: '移除标签',
     applyAdd: '添加标签',
+    // ---- 单卡勾选式编辑（toggle）：现有标签默认勾上，取消勾选即移除 ----
+    /** 底栏摘要：`添加 1 个 · 移除 2 个` */
+    summaryToggle: (d: { added: number; removed: number }): string =>
+      `添加 ${d.added} 个 · 移除 ${d.removed} 个`,
+    /** 勾选集合与打开时完全一致 */
+    summaryNoChange: '无改动',
+    applyingToggle: '保存中…',
+    applyToggle: '保存标签',
   },
 
   // ---- 写盘的汇总提示（caps 层 Notice；ui/ 不 import obsidian）----

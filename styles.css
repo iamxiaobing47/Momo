@@ -506,10 +506,42 @@
 }
 
 /* 图标占位：左内缩比其它输入多 19px。写在 .momo-app 下与 .momo-input 同特异性、
-   源码在后，padding 才能盖过输入语言的 0 11px */
+   源码在后，padding 才能盖过输入语言的 0 11px。
+   右内缩给清除键留位（2026-11-01）：键是叠放的、不占行宽，**始终**留位而不是键出现时
+   才留——否则输入第一个字符时正文会整段右移一下。 */
 .momo-app .momo-search {
   width: 100%;
   padding-left: 30px;
+  padding-right: 26px;
+}
+
+/* 搜索框右侧的清除键（2026-11-01）：顶栏搜索（列表 / 回收站）与侧栏标签过滤共用。
+   只在输入框非空时渲染（组件侧判空），叠在输入框右缘：`.momo-search-wrap` 与
+   `.momo-tagfilter-wrap` 都是 `position: relative`，这里只管钉到右缘。
+   静默图标键的语言照 `.momo-tagbtn`（宿主给的底 / 边一律清掉，hover 走 accent）。 */
+.momo-app .momo-input-clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--momo-r-3);
+  background: transparent;
+  box-shadow: none;
+  color: var(--momo-ink-3);
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.momo-app .momo-input-clear:hover {
+  color: var(--momo-accent);
+  background: var(--momo-accent-soft);
 }
 
 
@@ -3830,12 +3862,24 @@
   margin-bottom: 6px;
 }
 
-/* 侧栏「过滤标签」输入：只留布局（外观走 .momo-input）。
-   进 flex 行之后 width: 100% 换成 flex: 1 + min-width: 0：前者在 flex 容器里按
-   basis 算，窄侧栏下会把右侧那枚按钮顶出行外。 */
-.momo-tagfilter {
+/* 输入框 + 清除键的相对定位壳（2026-11-01）：清除键叠在输入框右缘、不占行宽，
+   与顶栏搜索（.momo-search-wrap）同一套外观语言。吃掉剩余宽的角色从 input 上移到
+   这个壳：行里仍是「壳（flex: 1）+ 组合方式按钮（定尺）」两件，布局不变。 */
+.momo-tagfilter-wrap {
+  position: relative;
+  display: flex;
   flex: 1;
   min-width: 0;
+}
+
+/* 侧栏「过滤标签」输入：只留布局（外观走 .momo-input）。
+   进 flex 行之后 width: 100% 换成 flex: 1 + min-width: 0：前者在 flex 容器里按
+   basis 算，窄侧栏下会把右侧那枚按钮顶出行外。
+   右内缩给清除键留位：键出现时才缩会把正文挤得跳一下，始终留位（同 .momo-search）。 */
+.momo-app .momo-tagfilter {
+  flex: 1;
+  min-width: 0;
+  padding-right: 26px;
 }
 
 /* 组合方式按钮（2026-10-12）：与工具行那枚漏斗（.momo-tagbtn-filter）逐字同款压成
@@ -4923,9 +4967,10 @@
 
 /* ---- 地点模式空态（F5a；组件 src/ui/shell/EmptyStates.tsx 的 LocationEmpty）----
    外壳复用 .momo-empty（20-panel.css：90px 顶距 / flex 列 / 居中），这里只补
-   三段动作：主 CTA 描边 accent、次按钮幽灵文字钮、frontmatter 示例卡。
-   示例卡是「第三条路」——面板里建一个（CTA）、文件里写一行（这里），
-   两件事都要在不打断浏览的前提下说得清。 */
+   两颗动作：描边 accent 的出口钮、frontmatter 示例卡。
+   示例卡是「第二条路」——文件里写一行，在不打断浏览的前提下说得清。
+   （2026-11-01 去掉了「去给笔记加地点」那颗 CTA，出口只剩一颗，仍沿用
+   原来的描边样式：`.momo-loc-empty-back` 幽灵钮随之删除。） */
 .momo-loc-empty-acts {
   display: flex;
   flex-direction: column;
@@ -4960,35 +5005,6 @@
 .momo-app .momo-loc-empty-cta:focus-visible {
   outline: 2px solid var(--momo-accent);
   outline-offset: 1px;
-}
-
-/* 次按钮 = 幽灵文字钮：与 .momo-textbtn 同语言（ink-3 → hover ink + surface 底），
-   矮一档（30 vs 顶栏 34）——空态里的动作阶梯比顶栏松。 */
-.momo-app .momo-loc-empty-back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 30px;
-  flex: none;
-  padding: 4px 6px;
-  border: none;
-  border-radius: var(--momo-r-3);
-  background: transparent;
-  color: var(--momo-ink-3);
-  font-family: var(--momo-sans);
-  font-size: var(--momo-fs-2);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-/* hover 底 surface → accent-soft（2026-10-11 用户报「hover 还是看不清」同批）：
-   空态坐在 page 纯白上，surface 只差 4/255。accent-soft 与同批按钮的
-   hover 底统一（雾蓝 15/255）。 */
-.momo-app .momo-loc-empty-back:hover {
-  background: var(--momo-accent-soft);
-  box-shadow: inset 0 0 0 1px var(--momo-ink-6);
-  color: var(--momo-ink);
 }
 
 .momo-loc-empty-fm {

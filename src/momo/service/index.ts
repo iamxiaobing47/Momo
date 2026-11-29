@@ -1374,7 +1374,7 @@ export class MomoService {
     this.reserving.add(finalName)
     // 时间位移痕迹：传了 at 就在 frontmatter 落一道痕（与 sourceId 同属
     // 「用户/系统痕迹」——列表、将来的统计、卡片上的标记都靠它认出这条是哪条路
-    // 建出来的；草稿清扫也据此放行，见 sweepOneDraft）。补到过去写 backfilled、
+    // 建出来的；它**不**保护空白文件免于启动清扫，见 sweepOneDraft）。补到过去写 backfilled、
     // 写到未来写 scheduled，按 at 的本地日与今天的先后判定（补记选今天而现在是
     // 上午 = 那天不是未来，仍是 backfilled）。不传 at 的普通新建不带痕迹字段
     // （唯一的例外是下面那行空 locations，它由 pref 决定、且读侧认不认都一样）。
@@ -1444,13 +1444,14 @@ export class MomoService {
     if (isDraftFlag(frontmatter.draft)) return false
     // 地点也算痕迹（BUG-172）：只填属性面板、正文空、无标签的笔记不是「新建即弃」
     if (!isBlankEntry(content, tagsOf(frontmatter, content), locationsOf(frontmatter))) return false
-    // 有 sourceId 等用户/系统痕迹的不算空白，只清「新建即弃」的文件
+    // `sourceId` 是历史 / 外部导入标记（本插件从不写它），不算「新建即弃」
     if (frontmatter.sourceId !== undefined) return false
-    // 同理放行时间位移文件：用户是显式选了一个日子才建它的（create(at)），
-    // 当时没写内容不该让它在某次启动时被静默扫走——那等于用户选的日子白选了。
-    // 补记（backfilled）与预写（scheduled）两条路都放行。
-    if (frontmatter.backfilled !== undefined) return false
-    if (frontmatter.scheduled !== undefined) return false
+    // 时间位移（backfilled / scheduled）**不豁免**：空白条目本来就进不了索引
+    // （readEntry 同一把尺过滤），补记 / 预写留下的空占位在面板里任何视图都
+    // 看不到——放行它等于留一个用户发现不了、也删不掉的文件。用户真要写那条
+    // 占位时它就开着，由上面的 leaf 闸保护；关掉标签页还没写，就与「新建即弃」
+    // 同一条尺。2026-11-01 用户裁决（旧实现两条路都放行，vault 里因此攒下一批
+    // 永远清不掉的空白文件）。
     await this.app.fileManager.trashFile(file)
     return true
   }
@@ -1459,7 +1460,8 @@ export class MomoService {
    * 启动清扫空白草稿（时机 A）：「写点什么…」是先建文件再打开编辑器，
    * 用户没写就关掉标签页时文件会留在 vault 里。启动时把这类从未写过的
    * 空文件移进回收站（BUG-226 起走 FileManager.trashFile = 用户的删除偏好；
-   * 不进 Momo 回收站列表——那里登记的是用户删除的 Momo）；正在打开的文件不动，清了才提示。
+   * 不进 Momo 回收站列表——那里登记的是用户删除的 Momo）；正在打开的文件不动，
+   * 清理全程静默（没有 Notice）。
    */
   private async sweepEmptyDrafts(): Promise<number> {
     if (!this.rootExists()) return 0

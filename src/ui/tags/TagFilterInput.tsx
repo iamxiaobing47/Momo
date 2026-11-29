@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { copy } from '../../momo/i18n'
 import { Icon } from '../shared/icons'
@@ -31,6 +31,8 @@ export function TagFilterInput({ value, onChange }: TagFilterInputProps): React.
   /** 浮层落点（null = 关着；坐标已换算成相对 .momo-app 的偏移）。
    *  BUG-82d：from = 唤起那颗按钮——关浮层后焦点还它（PopDialog.returnFocus） */
   const [matchMenu, setMatchMenu] = useState<{ x: number; y: number; from: HTMLElement } | null>(null)
+  /** 清除键清空后把焦点还给输入框（点完继续打字不用再点回来） */
+  const inputRef = useRef<HTMLInputElement | null>(null)
 
   /**
    * 落点算法与 TagTreeToolbar.anchorBelow 逐字同款（地点树 LocTreeSection 也是抄的
@@ -55,14 +57,34 @@ export function TagFilterInput({ value, onChange }: TagFilterInputProps): React.
   return (
     <>
       <div className="momo-tagfilter-row">
-        <input
-          className="momo-tagfilter momo-input"
-          type="text"
-          placeholder={copy.tags.filterPlaceholder}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onPointerDown={(e) => e.stopPropagation()}
-        />
+        {/* 输入框 + 清除键同住一个相对定位壳：清除键**叠在**输入框右缘（不占行宽），
+            与顶栏搜索框（.momo-search-wrap）同一套外观语言。壳自己 flex: 1 吃剩余宽，
+            右侧组合方式按钮照旧定尺——行布局与拆分前逐像素一致。 */}
+        <div className="momo-tagfilter-wrap">
+          <input
+            ref={inputRef}
+            className="momo-tagfilter momo-input"
+            type="text"
+            placeholder={copy.tags.filterPlaceholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onPointerDown={(e) => e.stopPropagation()}
+          />
+          {value !== '' && (
+            <button
+              type="button"
+              className="momo-input-clear"
+              aria-label={copy.common.clear}
+              onClick={() => {
+                onChange('')
+                inputRef.current?.focus()
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <Icon name="close" size={12} strokeWidth={1.9} />
+            </button>
+          )}
+        </div>
         {/* 开关语义同工具行那两颗（点一下开、再点一下关）：长相**不随口径变**
             （2026-10-14 用户裁决，见文件头），所以这里没有条件类名。
             不挂 title——面板里一律禁用原生 title，名字走 aria-label。 */}

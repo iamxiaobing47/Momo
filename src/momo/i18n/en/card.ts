@@ -7,7 +7,8 @@ export const card = {
   copied: 'Copied',
   /** B12: button hint when the clipboard is unavailable (insecure context / permission denied) */
   copyFailed: 'Copy failed: the browser does not allow clipboard access',
-  addTag: 'Add a tag to this entry',
+  /** 2nd button in the card action row: opens the per-card tag editor (checkbox style, add or remove) */
+  editTags: 'Edit tags for this entry',
   /** The 4th mappin button in the card action row (F3): opens the per-card location editor */
   setLocation: 'Set locations for this entry',
   /** Backfill trace: hover tip on the small calendar before the card timestamp */

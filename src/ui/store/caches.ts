@@ -1,6 +1,7 @@
 import type { MomoEntry } from '../../momo/types'
 import { tagKey } from '../../momo/tags'
 import { safeDay } from '../../momo/stats/window'
+import { searchableContentOf } from '../../momo/core'
 import type { AttachmentStats } from '../../momo/stats'
 
 // 引用守卫与输入缓存的集合。共同思路：**按对象身份 / 数组引用**缓存派生值，
@@ -31,22 +32,30 @@ export function pinnedNotesSetOf(notes: readonly string[]): Set<string> {
 }
 
 /**
- * 正文小写缓存（v0.5.3 性能）：索引对未变更的文件返回**同一个条目对象**，
- * 于是可以按对象身份缓存 toLowerCase 的结果。旧实现每个键入字符都对全部
- * 条目正文跑一遍 toLowerCase —— 几百条 Momo 时每键分配数 MB 字符串，是搜索
- * 越敲越卡的主力。条目内容变更时服务层会造新对象，缓存自然失效。
+ * 搜索用的折叠串（v0.5.3 性能 + 2026-11-01 Markdown 归一化）。
+ *
+ * 索引对未变更的文件返回**同一个条目对象**，于是可以按对象身份缓存归一化结果。
+ * 旧实现每个键入字符都对全部条目正文跑一遍 `toLowerCase()`——几百条 Momo 时
+ * 每键分配数 MB 字符串，是搜索越敲越卡的主力；现在正文还要再过一遍
+ * `searchableContentOf`（剥行内标签 + Markdown 归一化），更不可能每键重算。
+ * 条目内容变更时服务层会造新对象，缓存自然失效。
+ *
+ * **只折叠正文**（用户裁定 2026-11-01）：`e.tags` / `e.locations` 不参与搜索，
+ * 行内 `#标签` 也在 `searchableContentOf` 里剥掉了——卡片正文本来就不显示它们
+ * （`removeInlineTags` 与渲染同一套口径）。旧实现还会对 `e.tags` 逐条 `includes`，
+ * 搜「读书」会被一颗同名标签整批命中，与「搜正文」的直觉不符。
  */
-const searchLowerCache = new WeakMap<MomoEntry, string>()
-export function lowerOf(e: MomoEntry): string {
-  let s = searchLowerCache.get(e)
+const searchHaystackCache = new WeakMap<MomoEntry, string>()
+export function searchHaystackOf(e: MomoEntry): string {
+  let s = searchHaystackCache.get(e)
   if (s === undefined) {
-    s = e.content.toLowerCase()
-    searchLowerCache.set(e, s)
+    s = searchableContentOf(e.content)
+    searchHaystackCache.set(e, s)
   }
   return s
 }
 
-// ---- Q1：matchEntries 下钻维度的按条目缓存（同 lowerOf 手法）----
+// ---- Q1：matchEntries 下钻维度的按条目缓存（同 searchHaystackOf 手法）----
 // 下钻会话里每次搜索停顿 / 筛选变化都对全库重付：safeDay、小时/星期 Date、
 // 正文 trim、去重标签数（@10k 约 2ms/趟）。条目内容变更时服务层造新对象，
 // 缓存随对象身份失效。

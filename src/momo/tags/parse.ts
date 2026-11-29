@@ -76,6 +76,28 @@ export function parseInlineTags(content: string): string[] {
 }
 
 /**
+ * 去掉正文里的行内 `#标签`——它们已在卡片末尾的标签行统一展示。
+ *  与 parseInlineTags 同口径：代码段（fenced / 行内代码）里的 # 不是标签
+ *  （shell/python 注释、`#include`……），先切段、只处理代码段以外的文本。
+ *  段前是不是行首同样跟随切段结果（首段认行首、后续段只认空白前导），
+ *  否则 `\`helper\`#tag` 里的 # 会被当成标签从卡片正文里剥掉。
+ *
+ * 2026-11-01 从 `ui/card/markdown.ts` 搬来本模块：卡片渲染（剥掉标签再渲染）与
+ * 搜索（「只搜正文」）要的正是同一件事——标签不参与正文。留在 ui/ 的话 core 侧的
+ * 搜索够不着，只能抄一份正则，两套口径迟早漂移。
+ */
+export function removeInlineTags(markdown: string): string {
+  return mapOutsideCode(markdown, (seg, isFirst) =>
+    seg.replace(isFirst ? TAG_RE_HEAD : TAG_RE_TAIL, (_m: string, pre: string, raw: string) => {
+      // BUG-180b：尾随标点不是标签的一部分（与 parseInlineTags / rewriteInlineTags 同一把
+      // 尺子）——旧实现把整 token 替换成 `$1`，`#book.` / `#读书。` 的句读标点被一起吃掉。
+      const tail = raw.match(TAG_TAIL_RE)?.[0] ?? ''
+      return pre + tail
+    }),
+  )
+}
+
+/**
  * 重写正文里的行内 `#标签`：**只替换命中的标签 token，其余字节原样保留**。
  * `map` 返回新标签 = 替换，返回 `''` = 删除该 token，返回 `null` = 与该标签无关、不动。
  * 口径与 `parseInlineTags` 一致：行首或空白后、剥离尾随标点，**代码段（fenced / 行内代码）

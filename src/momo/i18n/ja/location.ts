@@ -64,7 +64,6 @@ export const location = {
   // ---- 空状态（ライブラリ内に地点がひとつもない）----
   emptyTitle: '地点がまだありません',
   emptySub: '記事に地点を付けると、地点で絞り込めます',
-  emptyCta: '記事に地点を付ける',
   emptyBack: 'まずすべての記事を見る',
   /** 空状态の下部にある frontmatter の例（手書きが二番目の経路） */
   emptyFmHint: 'ノートの frontmatter に直接書くこともできます：',

@@ -1,6 +1,6 @@
 import { copy } from '../../momo/i18n'
 import { TITLE_MAX } from '../../momo/types'
-import { removeInlineTags } from './markdown'
+import { removeInlineTags } from '../../momo/tags'
 
 // 卡片标题与时间的取法（纯函数）：短首行才升为标题，时间一律本地化显示。
 

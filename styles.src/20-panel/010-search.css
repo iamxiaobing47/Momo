@@ -17,10 +17,42 @@
 }
 
 /* 图标占位：左内缩比其它输入多 19px。写在 .momo-app 下与 .momo-input 同特异性、
-   源码在后，padding 才能盖过输入语言的 0 11px */
+   源码在后，padding 才能盖过输入语言的 0 11px。
+   右内缩给清除键留位（2026-11-01）：键是叠放的、不占行宽，**始终**留位而不是键出现时
+   才留——否则输入第一个字符时正文会整段右移一下。 */
 .momo-app .momo-search {
   width: 100%;
   padding-left: 30px;
+  padding-right: 26px;
+}
+
+/* 搜索框右侧的清除键（2026-11-01）：顶栏搜索（列表 / 回收站）与侧栏标签过滤共用。
+   只在输入框非空时渲染（组件侧判空），叠在输入框右缘：`.momo-search-wrap` 与
+   `.momo-tagfilter-wrap` 都是 `position: relative`，这里只管钉到右缘。
+   静默图标键的语言照 `.momo-tagbtn`（宿主给的底 / 边一律清掉，hover 走 accent）。 */
+.momo-app .momo-input-clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--momo-r-3);
+  background: transparent;
+  box-shadow: none;
+  color: var(--momo-ink-3);
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.momo-app .momo-input-clear:hover {
+  color: var(--momo-accent);
+  background: var(--momo-accent-soft);
 }
 
 

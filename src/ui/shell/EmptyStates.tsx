@@ -55,16 +55,12 @@ export function NoMatchEmpty({ onClearFilters }: { onClearFilters: () => void })
  * 「全部笔记的两档视图 + 一个筛选维度」之后，它是那两档视图（星球 / 地点分组）
  * 的空态。
  * 与「筛空了」分开——后者给「清除筛选」，这里给的是「怎么开始用」：
- * 主按钮进多选（面板内建地点），次按钮回常规卡片流（先去看看笔记），底下再附一段
- * frontmatter 手写示例（第三条路：文件里写一行，插件不拦）。
+ * 唯一的按钮回常规卡片流（先去看看笔记），底下再附一段 frontmatter 手写示例
+ * （第二条路：文件里写一行，插件不拦）。
+ * 2026-11-01 用户裁定去掉「去给笔记加地点」（进多选那颗 CTA）——空态只留一个出口，
+ * 且它就用原来 CTA 的描边样式。
  */
-export function LocationEmpty({
-  onEnterSelectMode,
-  onBackToAll,
-}: {
-  onEnterSelectMode: () => void
-  onBackToAll: () => void
-}) {
+export function LocationEmpty({ onBackToAll }: { onBackToAll: () => void }) {
   const l = copy.location
   return (
     <EmptyState
@@ -77,10 +73,7 @@ export function LocationEmpty({
       sub={l.emptySub}
       action={
         <div className="momo-loc-empty-acts">
-          <button className="momo-loc-empty-cta" onClick={onEnterSelectMode}>
-            {l.emptyCta}
-          </button>
-          <button className="momo-loc-empty-back" onClick={onBackToAll}>
+          <button className="momo-loc-empty-cta" onClick={onBackToAll}>
             {l.emptyBack}
           </button>
           <div className="momo-loc-empty-fm">

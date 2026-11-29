@@ -10,10 +10,10 @@ import type { MomoEntry } from '../../../momo/types'
 /** 候选最多渲染多少行（标签极多时别一次铺满 DOM；过滤仍作用在全集上） */
 export const MAX_ROWS = 60
 
-/** 弹层模式：追加标签 / 摘掉标签 */
-export type TagPickerMode = 'add' | 'remove'
+/** 弹层模式：追加标签 / 摘掉标签 / 单卡勾选式编辑（增删一次写盘） */
+export type TagPickerMode = 'add' | 'remove' | 'toggle'
 
-/** 渲染用的候选行（两种模式归一成同一形状，只有行渲染一处） */
+/** 渲染用的候选行（三种模式归一成同一形状，只有行渲染一处） */
 export interface Row {
   /** 身份键（规范路径小写） */
   key: string
@@ -46,13 +46,18 @@ export function queryOf(raw: string): string {
  *   这批 Momo 没有的标签，移除它是空操作；真要点名的目标标签直接搜。
  *   虚拟父节点在这里没有意义：一个标签要么真的写在某条 Momo 上，要么不在候选里。
  * - **加模式**：全库标签树（可新建 `父/子`），按共现建议 + 子树条数排序（ADR-005 第 4 项）。
+ * - **勾选式编辑（toggle，单卡）**：候选同加模式（全库标签树），但**本卡已有的标签排在最前**——
+ *   打开弹层的第一件事通常是「看看它现在有什么、要不要摘掉一个」。共现建议分组不出现
+ *   （那是「还能加什么」的提示，与勾选态混在一起只会让人以为建议项默认没选）。
  */
 export function candidateRows(
   entries: readonly MomoEntry[],
   picked: readonly MomoEntry[],
-  isRemove: boolean,
+  mode: TagPickerMode,
   query: string,
 ): Row[] {
+  const isRemove = mode === 'remove'
+  const isToggle = mode === 'toggle'
   // 标签树 = 与侧栏同一棵（身份键 → 节点），走 derived 的共享缓存（工单 WO-3）
   const tree = tagNodeMapOf(entries)
   // 共现索引（全库）——候选「建议排序」的依据，与侧栏「洞察」共用同一份缓存
@@ -62,8 +67,9 @@ export function candidateRows(
 
   /**
    * 选中 Momo 的标签命中表（身份键 → 命中条数 + 首次出现的原样写法）。
-   * 一张表同时供两种模式使用：加模式看「还没含的条数」（picked.length - hit），
-   * 去模式**直接就是候选集合**（只有 hit > 0 的标签才可能被摘掉）。
+   * 一张表同时供三种模式使用：加 / toggle 看「还没含的条数」（picked.length - hit），
+   * 去模式**直接就是候选集合**（只有 hit > 0 的标签才可能被摘掉），toggle 靠 hit > 0
+   * 把本卡已有的标签排到最前。
    * 显示路径取首次出现的原样写法（与侧栏标签树、卡片 chip 同一规则，ADR-004）；
    * 一个 Momo 的 tags 本身已去重，所以按条累加即可。
    */
@@ -94,10 +100,17 @@ export function candidateRows(
   const filtered = all.filter((r) => !q || r.key.includes(q))
   const cheap = isRemove
     ? (a: Row, b: Row): number => b.hit - a.hit
-    : (a: Row, b: Row): number => b.score - a.score || b.hit - a.hit
+    : isToggle
+      ? (a: Row, b: Row): number =>
+          Number(b.hit > 0) - Number(a.hit > 0) || b.score - a.score || a.key.localeCompare(b.key)
+      : (a: Row, b: Row): number => b.score - a.score || b.hit - a.hit
   const shown = filtered.length <= MAX_ROWS ? filtered : filtered.sort(cheap).slice(0, MAX_ROWS)
   return shown.sort((a, b) => {
     if (isRemove) return b.hit - a.hit || a.key.localeCompare(b.key)
+    if (isToggle) {
+      // 本卡已有 → 最前（同一张卡 hit 只有 0/1），其余照加模式的建议顺序
+      return Number(b.hit > 0) - Number(a.hit > 0) || b.score - a.score || a.key.localeCompare(b.key)
+    }
     return b.score - a.score || b.hit - a.hit || a.key.localeCompare(b.key)
   })
 }

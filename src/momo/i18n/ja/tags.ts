@@ -88,6 +88,13 @@ export const tags = {
     applyingAdd: '追加中…',
     applyRemove: 'タグを解除',
     applyAdd: 'タグを追加',
+    // ---- 単一カードのチェック式編集（toggle）：既存タグは最初からチェック、外すと解除 ----
+    /** フッター要約：`1個追加 · 2個解除` */
+    summaryToggle: (d: { added: number; removed: number }): string => `追加 ${d.added}個 · 解除 ${d.removed}個`,
+    /** チェック集合が開いたときと完全に同じ */
+    summaryNoChange: '変更なし',
+    applyingToggle: '保存中…',
+    applyToggle: 'タグを保存',
   },
 
   // ---- 書き込みの要約通知（caps 層の Notice）----

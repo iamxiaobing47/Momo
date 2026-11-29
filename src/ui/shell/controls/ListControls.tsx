@@ -165,6 +165,22 @@ export function ListControls({
           value={searchInput}
           onChange={(e) => onSearchInput(e.target.value)}
         />
+        {/* 清除键（2026-11-01）：只在有内容时出现，点一下清空并把焦点还给输入框——
+            继续打字不用再点回输入框。清空走 onSearchInput('')，与打字同一条草稿机
+            路径（输入框立刻清，列表等 100ms 防抖落地），不另开一条立即提交的旁路。 */}
+        {searchInput !== '' && (
+          <button
+            type="button"
+            className="momo-input-clear"
+            aria-label={copy.common.clear}
+            onClick={() => {
+              onSearchInput('')
+              searchRef.current?.focus()
+            }}
+          >
+            <Icon name="close" size={12} strokeWidth={1.9} />
+          </button>
+        )}
       </div>
       <DensitySegmented onIntent={onDensityIntent} />
       <SortControl />

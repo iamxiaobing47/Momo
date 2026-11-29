@@ -114,7 +114,8 @@ export interface MomoEntry {
    *
    * 存在的理由与 backfilled 逐条对应：日期归类只认 `createdAt`（这条本来就该
    * 落在未来那天），这个字段回答「这条为什么排在这儿」——卡片上一枚小时钟；
-   * 空白预写文件同样不被启动清扫清掉（用户显式选了日子，见 sweepOneDraft）。
+   * 它**不**保护空白文件：预写后没写就关掉的空文件会被启动清扫当空白草稿清掉
+   * （空白条目本来就进不了面板，留着也走不到，见 sweepOneDraft）。
    * 老文件没有这个字段 = false。
    */
   scheduled: boolean

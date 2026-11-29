@@ -41,9 +41,7 @@ export interface CardFlowProps {
   /** 星球档是否已有地点筛选（`filterLocations.length > 0`）：2026-10-01 用户裁定
    *  「进入星球只显示地球，点了地点才出笔记」——未筛时球下的列表整块不渲染 */
   locFilterActive: boolean
-  /** 进多选（地点空态的 CTA 用：面板里给笔记建地点） */
-  onEnterSelectMode: () => void
-  /** 退出地点视图回常规卡片流（地点空态的次按钮） */
+  /** 退出地点视图回常规卡片流（地点空态唯一的按钮） */
   onBackToAll: () => void
   onClearFilters: () => void
 }
@@ -123,7 +121,7 @@ export function CardFlow(props: CardFlowProps) {
   // 笔记时，该给的是「清除筛选」，不是入门空态。
   if (mode === 'list' && props.locView !== 'off') {
     if (!entries.some((e) => e.locations.length > 0)) {
-      return <LocationEmpty onEnterSelectMode={props.onEnterSelectMode} onBackToAll={props.onBackToAll} />
+      return <LocationEmpty onBackToAll={props.onBackToAll} />
     }
     if (props.locView === 'globe') {
       // 球**恒在**（它是筛选输入面）：筛得一条不剩时球下方给「清除筛选」，

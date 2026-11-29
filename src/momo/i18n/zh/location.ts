@@ -63,7 +63,6 @@ export const location = {
   // ---- 空态（全库 0 地点）----
   emptyTitle: '还没有地点',
   emptySub: '给笔记标上地点，就能按地点筛选',
-  emptyCta: '去给笔记加地点',
   emptyBack: '先浏览全部笔记',
   /** 空态底部那段 frontmatter 示例（手写是第二条路：面板里建一个、文件里写一行） */
   emptyFmHint: '也可以直接在笔记的 frontmatter 里写：',

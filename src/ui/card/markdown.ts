@@ -1,4 +1,4 @@
-import { TAG_RE_HEAD, TAG_RE_TAIL, TAG_TAIL_RE, mapOutsideCode } from '../../momo/tags'
+import { mapOutsideCode, removeInlineTags } from '../../momo/tags'
 import type { MomoDomFactory } from '../store/types'
 
 // 卡片正文的 Markdown 预处理（纯函数，不碰 React）。
@@ -16,22 +16,6 @@ export function keepIndent(markdown: string): string {
       const rest = whole.slice(offset + tabs.length)
       if (/^[ \t]*(?:[-*+]|\d+[.)])[ \t]/.test(rest) || /^[ \t]*>/.test(rest)) return tabs
       return '<span class="momo-indent"></span>'.repeat(tabs.length)
-    }),
-  )
-}
-
-/** 去掉正文里的行内 #标签——它们已在卡片末尾的标签行统一展示。
- *  与 parseInlineTags 同口径：代码段（fenced / 行内代码）里的 # 不是标签
- *  （shell/python 注释、`#include`……），先切段、只处理代码段以外的文本。
- *  段前是不是行首同样跟随切段结果（首段认行首、后续段只认空白前导），
- *  否则 `\`helper\`#tag` 里的 # 会被当成标签从卡片正文里剥掉。 */
-export function removeInlineTags(markdown: string): string {
-  return mapOutsideCode(markdown, (seg, isFirst) =>
-    seg.replace(isFirst ? TAG_RE_HEAD : TAG_RE_TAIL, (_m: string, pre: string, raw: string) => {
-      // BUG-180b：尾随标点不是标签的一部分（与 parseInlineTags / rewriteInlineTags 同一把
-      // 尺子）——旧实现把整 token 替换成 `$1`，`#book.` / `#读书。` 的句读标点被一起吃掉。
-      const tail = raw.match(TAG_TAIL_RE)?.[0] ?? ''
-      return pre + tail
     }),
   )
 }
