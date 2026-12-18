@@ -182,6 +182,26 @@
   --code-keyword: var(--momo-accent);
   --code-important: var(--momo-danger);
   --code-bracket-background: var(--momo-accent-soft);
+
+  /* 卡片标记色（2026-12-07：用户要求「给卡片换一个颜色，比如背景变成浅黄色，
+     提供五六个固定的颜色，方便标记一下卡片」）。六组色相五套主题共用——
+     底色 = 色相 22% 混进当前方案的卡片底色，深色主题里是一条暗色调，浅色主题里
+     是浅黄 / 浅绿那一档；文字仍用各方案自己的墨阶，对比度不另造一套。
+     `-strong` 给颜色菜单的色块用（需要一眼分清六种颜色）；卡片本体只消费前者。
+     这些令牌挂在共享宿主块上，随主题自动跟随；不要改写进 themes/*.css
+     （十套主题各抄 12 个值没有收益）。 */
+  --momo-mark-yellow-strong: #e7c548;
+  --momo-mark-orange-strong: #e6923f;
+  --momo-mark-red-strong: #dd5f62;
+  --momo-mark-green-strong: #57ad7a;
+  --momo-mark-blue-strong: #4f96d8;
+  --momo-mark-purple-strong: #9a7ad1;
+  --momo-mark-yellow: color-mix(in srgb, var(--momo-mark-yellow-strong) 22%, var(--momo-card));
+  --momo-mark-orange: color-mix(in srgb, var(--momo-mark-orange-strong) 22%, var(--momo-card));
+  --momo-mark-red: color-mix(in srgb, var(--momo-mark-red-strong) 22%, var(--momo-card));
+  --momo-mark-green: color-mix(in srgb, var(--momo-mark-green-strong) 22%, var(--momo-card));
+  --momo-mark-blue: color-mix(in srgb, var(--momo-mark-blue-strong) 22%, var(--momo-card));
+  --momo-mark-purple: color-mix(in srgb, var(--momo-mark-purple-strong) 22%, var(--momo-card));
 }
 
 /* 默认侧栏停靠左侧（prefs.sidebarSide，v0.4.6）：DOM 顺序不变、整行反转，
@@ -585,7 +605,7 @@
 /* 瀑布流用多列布局而不是 CSS Grid：Grid 要预先定死列数，卡片高度不一时
     会留下大量空白；多列让卡片在列间断开，瀑布流的高度差正好填进这个缺口。 */
 
-/* 操作行 hover 显隐的唯一真源在 60-design/110-globe.css（同特异性超集、层序在后
+/* 操作行 hover 显隐的唯一真源在 60-design/115-card.css（同特异性超集、层序在后
     必胜）——本地这条曾被同值超集整条压死（Q16，2026-10-12 删）。 */
 
 /* 正文区域不是富文本编辑器：点击走 Obsidian 原生编辑器（Migration Phase 1.3）。
@@ -688,7 +708,7 @@
   gap: 7px;
 }
 
-/* ---- 热力图 ---- */
+/* ---- 热力图（2026-12-07 起侧栏固定单月窗口，月份由切换 dialog 自选） ---- */
 
 .momo-heat-scroll {
   /* 横向滚动交给内容自己算（calc(100/cols %)）：月份标签随容器宽度伸缩，
@@ -708,14 +728,12 @@
      **两侧必须同源的那个数**：Heatmap.tsx 的 useCellSize 同样 max: 20（colPx 夹到
      20）。旧 bug（2026-09-28 用户报障「跨月 UI 渲染有问题」）正是两张皮——JS 按未夹的
      45.8px 判「全显」、CSS 却把列压回 18px，「8月」「9月」两盒相邻、文字各约 17–24px
-     溢出相叠。现在列宽 = min(容器宽/列数, 20px)：月数多时列自己收窄（铺满），月数少时
-     封顶不放大（1 个月 6 列就是 120px 一团居中，不会撑成 50px 的巨格）。
+     溢出相叠。现在列宽 = min(容器宽/列数, 20px)：单月窗口 5–6 列封顶不放大
+     （6 列就是 120px 一团居中，不会撑成 50px 的巨格）。
      overflow: visible + white-space: nowrap 是标签长得比 20px 盒宽也能用的前提：
      哪些标签留、留几个由 Heatmap.tsx 的 pickMonthLabels 按**实测列宽**算——最小间距
-     28px（一个「12月」约 24px + 4px 呼吸）÷ 列宽 = 最少隔几列，同列折叠（窗口起点
-     落在上个月尾巴时，只露一两格的界外月让位给当月）+ 从右往左贪心（当月永留，放不下
-     先丢最旧的月）。2026-09-30 前的「按 idx 奇偶一律隔月」在 3 个月窗口下反而把 7 月
-     跳掉、留下只覆盖窗口起点一格的 6 月（用户报障「最近 3 个月却显示 6 月和 8 月」）。 */
+     28px（一个「12月」约 24px + 4px 呼吸）÷ 列宽 = 最少隔几列，同列折叠 + 从右往左
+     贪心（当月永留，放不下先丢最旧的月）。 */
   max-width: 20px;
   min-width: 0;
   overflow: visible;
@@ -734,9 +752,9 @@
   flex-direction: column;
   gap: 2px;
   /* 列宽上限 20px（与 .momo-heat-month 同源同值）：列宽 = min(容器宽/列数, 20px)，
-     格子 = 78% × 列宽 ≤ 15.6px——与统计页日历的 15px 夹取上限同档。月数少时
+     格子 = 78% × 列宽 ≤ 15.6px——与统计页日历的 15px 夹取上限同档。单月窗口
      封顶居中（不无限放大成巨格，2026-09-28 用户反馈「格子太大」后从「铺满」改回
-     封顶）；月数多时列自己收窄照样铺满。Heatmap.tsx 的 useCellSize max 必须同值。 */
+     封顶）。Heatmap.tsx 的 useCellSize max 必须同值。 */
   max-width: 20px;
   min-width: 0;
 }
@@ -1214,8 +1232,10 @@
    与之配套的「去装饰」在组件层：标签管理弹层的候选行不再画恒空的 check 圈
    （PopRow 的 bare）、地点队列 chip 不再每颗挂一枚 mappin、输入框下与底栏里
    几句把按钮念一遍的文言整句删除（见各调用点注释）。
-   ⚠️ 行高 28 只属于**浮层候选行**（.momo-pop-row）；卡片右键菜单 / 排序菜单的
+   ⚠️ 行高 28 只属于**浮层候选行**（.momo-pop-row）；排序 / 筛选菜单的
    .momo-pop-menu-item 仍是 32——那是菜单不是列表，条目 ≤4，密度不是它的矛盾。
+   （卡片右键菜单是例外：2026-11-19 起走 .momo-card-menu 紧凑档、项高 28，
+   理由见 60-design/120-card-actions.css。）
    ⚠️ 改这里任何度量，同步改三处估算值：TagEditMenu.MENU_H / TagSortMenu.MENU_H /
    TagFilterMenu.MENU_H / LocEditPop.POP_H（落点夹取用，别在两处各写一个数）。
    ============================================================================ */
@@ -1325,21 +1345,6 @@
    每颗再挂一枚地图钉只是把同一句话说 N 遍。
    排在基础规则之后：(0,1,0) 同特异性靠源码序覆盖（lint-css 的重复定义只数
    同选择器，这两个选择器不同名，不算重复）。 */
-.momo-loc-chip {
-  gap: 4px;
-  height: 24px;
-  padding: 2px 8px;
-  border-radius: var(--momo-r-3);
-}
-
-/* chip 里的地名：长地名截断，不让 chip 把弹层撑宽（chip 自己有 max-width: 100%） */
-.momo-loc-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* 列表：行距 2（v0.9.26 起 3 → 2），左右各让 5px、行自身再缩 8px，
    文字与头部 14px 对齐。高度随内容，超长内部滚。
    上限 264 → 300：一屏多摆两行（300 / (28+2) = 10 行）——这才是「空间利用率」。 */
@@ -1953,6 +1958,204 @@
   gap: var(--momo-ui-gap);
 }
 
+/* ---- 卡片图片分享弹层：真实 PNG 预览 + 内容开关 + 五款现有配色样式卡 ---- */
+
+.momo-app .momo-share-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 220px;
+  margin: 0 14px 8px;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--momo-line);
+  border-radius: var(--momo-r-4);
+  background: var(--momo-surface);
+  box-sizing: border-box;
+}
+
+.momo-app .momo-share-preview img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 204px;
+  object-fit: contain;
+}
+
+.momo-app .momo-share-preview-status {
+  max-width: 420px;
+  padding: 20px;
+  color: var(--momo-ink-3);
+  font-size: var(--momo-fs-3);
+  line-height: 20px;
+  text-align: center;
+}
+
+.momo-app .momo-share-preview-status.is-error {
+  color: var(--momo-danger);
+}
+
+/* 内容开关：标签 / 日期两个，紧跟预览、贴着配色卡。
+   窄面板下自动换行，不靠容器查询（基础段禁用 @container）。 */
+.momo-app .momo-share-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 14px 8px;
+}
+
+.momo-app .momo-share-options-label {
+  flex: none;
+  color: var(--momo-ink-3);
+  font-size: var(--momo-fs-1);
+  line-height: 16px;
+}
+
+.momo-app .momo-share-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--momo-line);
+  border-radius: var(--momo-r-pill);
+  background: var(--momo-card);
+  box-shadow: none;
+  color: var(--momo-ink-2);
+  font: inherit;
+  font-size: var(--momo-fs-2);
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.momo-app .momo-share-toggle:hover {
+  border-color: var(--momo-ink-6);
+}
+
+.momo-app .momo-share-toggle.is-on {
+  border-color: var(--momo-accent-line);
+  background: var(--momo-accent-soft);
+  color: var(--momo-ink);
+}
+
+/* 迷你开关：轨道 + 圆钮，选中态取 accent，和设置页的开关语言一致。
+   圆钮位置 / 颜色走局部变量，免得为 `::after` 再堆一条 0,4,0 选择器。 */
+.momo-app .momo-share-toggle-track {
+  --momo-share-knob-left: 2px;
+  --momo-share-knob: var(--momo-ink-4);
+  position: relative;
+  width: 22px;
+  height: 12px;
+  flex: none;
+  border-radius: var(--momo-r-pill);
+  background: var(--momo-line);
+}
+
+.momo-app .momo-share-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: var(--momo-share-knob-left);
+  width: 8px;
+  height: 8px;
+  border-radius: var(--momo-r-pill);
+  background: var(--momo-share-knob);
+}
+
+.momo-app .momo-share-toggle.is-on :where(.momo-share-toggle-track) {
+  --momo-share-knob-left: 12px;
+  --momo-share-knob: var(--momo-accent);
+  background: var(--momo-accent-line);
+}
+
+/* 五套现有配色排一行；弹层被挤窄时 auto-fit 自动折成多行，不用断点。 */
+.momo-app .momo-share-styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+  padding: 0 14px 8px;
+}
+
+/* 样式卡自己持一套主题令牌（复用 .momo-set-scheme 宿主），这里只负责布局与选中态。
+   38px 色条 + 名字把卡片纵向用满，五列并在同一行时不再留下一大片空带。 */
+.momo-app .momo-share-style {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  height: auto;
+  padding: 7px;
+  border: 1px solid var(--momo-line);
+  border-radius: var(--momo-r-3);
+  background: var(--momo-card);
+  box-shadow: none;
+  color: var(--momo-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.momo-app .momo-share-style:hover:where(:not(.is-on)) {
+  border-color: var(--momo-ink-6);
+  background: var(--momo-accent-soft);
+}
+
+.momo-app .momo-share-style.is-on {
+  border-color: var(--momo-accent);
+  background: var(--momo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--momo-accent);
+}
+
+.momo-app .momo-share-style-preview {
+  display: flex;
+  height: 38px;
+  overflow: hidden;
+  border-radius: var(--momo-r-2);
+}
+
+.momo-app .momo-share-style-chip {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.momo-app .momo-share-style-chip.is-page {
+  background: var(--momo-page);
+}
+
+.momo-app .momo-share-style-chip.is-card {
+  background: var(--momo-card);
+}
+
+.momo-app .momo-share-style-chip.is-accent {
+  background: var(--momo-accent);
+}
+
+.momo-app .momo-share-style-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--momo-ink);
+  font-size: var(--momo-fs-1);
+  font-weight: 500;
+  line-height: 14px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.momo-app .momo-share-style.is-on :where(.momo-share-style-name) {
+  color: var(--momo-accent);
+  font-weight: 600;
+}
+
+.momo-app .momo-share-status {
+  max-width: 210px;
+  color: var(--momo-ink-3);
+  font-size: var(--momo-fs-1);
+  line-height: 14px;
+}
 /* ============================================================================
     统计页的视觉语言（界面微调三档，0.4.7 首版 / v0.4.18 并入设计令牌体系 /
     v0.4.19 图表化沿用同一体系）
@@ -3654,6 +3857,118 @@
   font-weight: 600;
 }
 
+/* ---- 侧栏命名筛选方案（菜单下方、标签区上方）---- */
+.momo-savedfilters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.momo-savedfilters-head {
+  padding: 0 10px;
+}
+
+/* 2026-12-07 用户要求「筛选方案做成 chip 形式」：原先一条筛选占一整行
+   （30px 行高 + 右侧 28px 铅笔），两三条就把侧栏压掉一截；现在一行里能放
+   多枚胶囊，宽度按内容收、放不下自动换行。铅笔缩成 20px 留在胶囊里，
+   右键 / 键盘仍能开同一张菜单。 */
+.momo-savedfilters-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px;
+  padding: 0 10px 2px;
+}
+
+.momo-savedfilter-row {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 2px 0 8px;
+  border: 1px solid var(--momo-line);
+  border-radius: var(--momo-r-pill);
+  background: var(--momo-surface);
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.momo-savedfilter-row:hover {
+  border-color: var(--momo-ink-6);
+  background: var(--momo-accent-soft);
+}
+
+.momo-savedfilter-row.is-on {
+  border-color: var(--momo-ink-6);
+  background: var(--momo-surface-2);
+}
+
+.momo-app .momo-savedfilter-apply {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--momo-ink-2);
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-2);
+  text-align: left;
+  cursor: pointer;
+  -webkit-appearance: none;
+}
+
+.momo-app .momo-savedfilter-apply:hover:where(:not(:disabled)) {
+  background: transparent;
+  color: var(--momo-accent);
+}
+
+.momo-savedfilter-row.is-on .momo-savedfilter-apply {
+  color: var(--momo-ink);
+  font-weight: 600;
+}
+
+.momo-savedfilter-name {
+  display: block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.momo-app .momo-savedfilter-menu {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--momo-r-pill);
+  background: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--momo-ink-3);
+  cursor: pointer;
+  opacity: 0.45;
+  -webkit-appearance: none;
+}
+
+.momo-app .momo-savedfilter-menu:hover:where(:not(:disabled)),
+.momo-app .momo-savedfilter-menu:focus-visible {
+  background: var(--momo-accent-soft);
+  color: var(--momo-accent);
+  opacity: 1;
+}
+
+.momo-app .momo-savedfilter-apply:focus-visible,
+.momo-app .momo-savedfilter-menu:focus-visible {
+  outline: 2px solid var(--momo-accent);
+  outline-offset: 1px;
+}
 /* ---- 侧栏标签区（设计稿 §1 .tgh / .tlist / .tr）---- */
 .momo-taghead {
   height: 22px;
@@ -3669,7 +3984,7 @@
 }
 
 /* 标题要**能让位**：侧栏宽度用户可拖（clampSidebarWidth 下限 150px），而这一行右侧
-   多了工具行（排序按钮 + 漏斗，估 ≈78px）。窄档下先牺牲标题（省略号），
+   多了工具行（筛选与排序合并按钮，估 ≈78px）。窄档下先牺牲标题（省略号），
    右端的工具行是那块状态的显示器、不许被挤变形 —— 所以它 flex: none、标题 min-width: 0。
    这条**不做断点**：容器查询的容器是 .momo-app（整块面板），侧栏多宽它区分不出来，
    而这一行自己能算明白让给谁。 */
@@ -3683,7 +3998,7 @@
   white-space: nowrap;
 }
 
-/* 工具行（v0.9.18）：排序按钮（当前键名 + chevron）+ 筛选漏斗。顶到标题行右端。 */
+/* 工具行（v0.9.18，2026-12-07 合并）：筛选图标 + 当前排序键 + chevron，一个入口。 */
 .momo-taghead-tools {
   margin-left: auto;
   display: flex;
@@ -3692,7 +4007,7 @@
   flex: none;
 }
 
-/* 工具行的两枚按钮：20px 的小胶囊，默认只有「小字 + 一枚图标」的墨色，hover 才给底。
+/* 工具行按钮：20px 的小胶囊，默认只有「小字 + 图标」的墨色，hover 才给底。
    高度 20 是刻意压着这一行的 22：工具行是「全部标签」的附属控件，不该比它标注的那行字
    还抢眼。面板级 reset（.momo-app button，(0,1,1)）抢的是底色 / 边框 / 内边距，
    所以这里必须带 .momo-app 前缀（(0,2,0)）才压得住（同 .momo-pop-row 那条注释）。
@@ -3734,10 +4049,10 @@
   white-space: nowrap;
 }
 
-/* 纯图标那枚（漏斗）压成正方形：两枚按钮的视觉重量才相当 */
-.momo-app .momo-tagbtn-filter {
-  width: 20px;
-  padding: 0;
+/* 合并浮层的排序组与下面的筛选组之间留一条分隔线。 */
+.momo-app .momo-tagview-sort {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--momo-line);
 }
 
 /* 摘要条（v0.9.18）：当前生效的筛选条件，挂在过滤输入框与列表之间。每枚点一下就
@@ -3882,9 +4197,9 @@
   padding-right: 26px;
 }
 
-/* 组合方式按钮（2026-10-12）：与工具行那枚漏斗（.momo-tagbtn-filter）逐字同款压成
-   正方形，两枚的视觉重量才相当。长相**不随口径变**（2026-10-14 用户裁决：并集 / 交集
-   都长一个样，当前口径由浮层里选中的那一行说）——所以这里只有尺寸，连亮灯规则都没有。 */
+/* 组合方式按钮（2026-10-12）：与工具行按钮同款压成正方形，视觉重量才相当。
+   长相**不随口径变**（2026-10-14 用户裁决：并集 / 交集都长一个样，当前口径由浮层里
+   选中的那一行说）——所以这里只有尺寸，连亮灯规则都没有。 */
 .momo-app .momo-tagbtn-match {
   width: 20px;
   padding: 0;
@@ -4068,335 +4383,6 @@
   color: var(--momo-accent);
 }
 
-/* ---- 侧栏「全部地点」树（v0.9.31 ④；组件 src/ui/locations/tree/LocTreeSection.tsx）----
-   从顶栏跳转浮层搬来：一屏只留一个过滤入口（v0.9.26 密度一刀的同一理由）。
-   侧栏里与标签树并排——地点树紧跟回收站菜单、标签树收尾，两棵树的开关各自独立
-   （prefs.sections.locations / tags；地点树还多一道模式门控：只在地点模式出现）。
-   造型 2026-10-01 换成「大洲分组卡」（用户比稿定案，比稿页在 docs/design/mockups/
-   loc-group-card-v2.html）：**大洲 = 卡 · 国家 = 行 · 地点 = 芯片**。换造型要治的
-   病是两条：缩进三层行那版 12 行 348px（侧栏是固定高度的，标签树被顶到屏外），
-   以及选中态只是一圈 accent-line 细环——0.5px 级的细金边在墨夜里几乎看不出
-   「我正筛着伦敦」。卡片版把同样的数据压到约 287px，三级各有一个明确的选中面。
-   ⚠️ **2026-10-03 用户裁定「全部地点不要有背景色」**：那张大洲卡的 surface-2 底与
-   1px 描边**一起撤掉**（DOM 契约 `data-card` 留着，它现在只表示「这个大洲有子级」）。
-   于是「大洲 = 卡」只剩**排版语义**（大洲 13px/600/ink 顶格，国家 12px/500/ink-3
-   让一档，地点是唯一还带底的胶囊），不再有任何框。下方 data-card 那段有细账。
-   与标签树不再逐字同形，**逐字同语言的只剩那枚「可点」**：hover 给 surface-2、
-   选中给 accent-soft 底 + accent 600 字，全屏只有一处金。
-   与标签树的两处结构差别：① 三级（大洲 → 国家 → 城市）对两级；② 展开钮
-   （twisty）与行是两颗按钮：行内嵌按钮是非法 HTML、读屏会把一行念成两处焦点
-   （LocTreeRows.tsx 文件头）——于是外壳 .momo-locnode 只做**容器**（卡 / 行 /
-   芯片三态），hover 与选中都收在头那一行的 .momo-locnode-row 上。
-   点当前行 = 清除过滤（回「全部地点」），语义住在 LocTreeSection（行上的
-   aria-pressed 就是开关语义）。 */
-.momo-locs-section {
-  /* 2026-10-01 用户要求「取消全部地点上方的分界线」：原来那道 border-top
-     （与 .momo-tags-section 同款）撤掉，只留 8px + 8px 的呼吸缝——树照旧与
-     上面的菜单分开，只是不再画线。 */
-  margin-top: 8px;
-  padding-top: 8px;
-}
-
-/* 「全部地点」与「全部标签」之间：2026-10-01 上午用户要「两个区块之间应该有
-   条线」，同日晚些时候又要求「取消全部地点和全部标签之间的分界线」——线撤掉，
-   缝留下。这条规则仍不能删：下面那条 v0.5 reset（.momo-sidebar .momo-tags-section）
-   把 margin-top / padding-top 都归了零，没有它两个区块会贴在一起。
-   **相邻选择器收口**——只有两个区块真挨着（地点模式）时才让出这段缝；
-   列表模式下菜单与标签区之间维持原样（v0.5 回顾拆掉的正是那里的一道线，
-   理由见 30-pop.css 同处注释）。 */
-.momo-sidebar .momo-locs-section + .momo-tags-section {
-  margin-top: 8px;
-  padding-top: 8px;
-}
-
-.momo-loctree-head {
-  height: 22px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  margin-bottom: 4px;
-}
-
-/* 标题与 .momo-taghead-title 逐字同语言：侧栏宽度用户可拖（下限 150px），
-   窄档下先牺牲标题（省略号）。右端自 2026-10-01 起有工具行了（一颗层级过滤
-   漏斗），标题的 min-width: 0 + 省略号就是让它给工具行让位的——同 .momo-taghead-title。 */
-.momo-loctree-title {
-  font-size: var(--momo-fs-2);
-  font-weight: 600;
-  color: var(--momo-ink-2);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 标题行右端的工具行（2026-10-01）：一颗层级过滤漏斗，与 .momo-taghead-tools
-   同款（margin-left: auto 顶右、gap 2、flex: none 不许被挤变形）。按钮本体
-   复用 .momo-tagbtn（20px 小胶囊），不在这里另立一套。 */
-.momo-loctree-tools {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-}
-
-/* 所选档位下一个节点都没有时的一行灰字（如全库只有顶级地名、选了「国家」）。
-   不塞按钮——点漏斗改回「全部」就回来，第二颗钮只会多一次落空。 */
-.momo-loctree-empty {
-  font-size: var(--momo-fs-1);
-  color: var(--momo-ink-3);
-  padding: 2px 0 4px;
-}
-
-.momo-loctree {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  flex: none;
-}
-
-/* 「地点」平铺档（层级过滤选「地点」）：树根全是芯片，横着排一行、放不下就折
-   ——一列竖排的胶囊不是这个档位该有的样子（平铺大洲 / 国家两档仍是普通行）。 */
-.momo-loctree-chips {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-
-/* 一个节点 = 外壳 .momo-locnode，三态按 data-depth / data-card 分：
-   ① 大洲卡（data-depth=0 且有子级 → data-card=1）：轻嵌面底 + 10px 圆角 + 7/9/9
-      内距 + 1px 描边，头是卡头、体是「国家一列」；
-   ② 行（大洲无子级 / 国家）：头 = twisty + 可点行；
-   ③ 芯片（data-depth=2）：外壳本身就是那枚胶囊，没有 twisty 也没有体。
-   纵向容器是①②的默认：头在上、体在下。 */
-.momo-locnode {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-}
-
-/* 大洲分组：2026-10-03 用户裁定「全部地点不要有背景色」——**底色与描边一起撤**。
-   这条卡原来是「层级承担者」三件套里的一件（surface-2 底 = 浮起、1px 描边 = 分隔，
-   见 ink-night.css 文件头那条历史注释），撤掉之后这棵树**不再有任何框**，层级改由
-   **缩进阶梯**承担（下面体那两条 padding-left）：
-     · 大洲 = 13px/600/--momo-ink 的文字行，顶格（与「全部地点」标题齐平）；
-     · 国家 = 12px/500/--momo-ink-3，缩进 12px，比大洲低一档；
-     · 地点 = 芯片，再缩进 12px，**盒还在**（surface-2 底 + 描边 + 胶囊圆角）——
-       于是整棵树里唯一带框的恰好是最深那一级，「大洲/国家是文字、地点是胶囊」。
-   组与组之间只剩 5px 疏密（下面那条 `+` 规则）+ 大洲行的字重，不再有面。
-   内距的横向两路（8px → 0）都收进缩进阶梯了，纵向 4/6 留作组内呼吸。 */
-.momo-locnode[data-card='1'] {
-  /* box-sizing 留着：.momo-locnode 是 width:100%，撤掉 border 之后 content-box
-     会让内距把它撑宽而溢出侧栏。跟有没有描边无关。 */
-  box-sizing: border-box;
-  padding: 4px 0 6px;
-}
-
-/* 组与组之间 5px：面撤掉之后，这段疏密是**唯一**的分组信号了，别再往下收
-   （树根 gap 只有 1px，收到 2~3px 就分不出哪几行是一洲了）。 */
-.momo-locnode[data-card='1'] + .momo-locnode {
-  margin-top: 5px;
-}
-
-/* 芯片：横向胶囊，宽度由内容定。align-self 收一手——它可能是 .momo-loctree（列）
-   的直接子级，默认的 stretch 会把它拉成整行宽。 */
-.momo-locnode[data-depth='2'] {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  align-self: flex-start;
-  width: auto;
-  flex: none;
-}
-
-/* 头（卡头 / 国家行）：twisty + 行，行铺满剩余宽 */
-.momo-locnode-head {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  width: 100%;
-  min-width: 0;
-}
-
-/* 体：大洲里是国家一列（紧一点），国家里是芯片一行（可折）。
-   padding-left 这两处的 12px 是 2026-10-03 撤掉大洲卡的底与描边之后**新立的层级
-   承担者**——面没了，父子关系只剩缩进可读：大洲顶格、国家缩进 12px、芯片再缩进
-   12px。数值对齐标签树的 20px 档（`.momo-tagrow-sub`，那里是两级的 20px），
-   取 12 是因为这棵树有三级、侧栏最窄 150px，20×2 会把芯片挤到折三行。 */
-.momo-locnode[data-depth='0'] > .momo-locnode-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding-left: 12px;
-}
-
-.momo-locnode[data-depth='1'] > .momo-locnode-body {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 4px 4px 1px 12px;
-}
-
-.momo-app .momo-locnode-twisty {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* 宽度定死、高度跟着头走（align-self: stretch）——卡头 24px、国家行 20px 两条
-     行高，twisty 不必各写一遍。 */
-  align-self: stretch;
-  width: 18px;
-  flex: none;
-  padding: 0;
-  border: none;
-  border-radius: var(--momo-r-3);
-  background: transparent;
-  color: var(--momo-ink-4);
-  cursor: pointer;
-}
-
-.momo-app .momo-locnode-twisty:hover {
-  color: var(--momo-accent);
-}
-
-/* 叶子节点的占位（没有 twisty 也占住 18px：行首对齐不跳） */
-.momo-locnode-twisty.is-leaf {
-  cursor: default;
-}
-
-.momo-app .momo-locnode-row {
-  /* BUG-212：行的可及名是完整句（「中国，12 条」，LocTreeRows 的 nodeAria）——
-     窄档计数被藏（.momo-loctree-narrow）时它是条数的唯一载体，名字留；但悬停
-     气泡与行上可见的「地名 + 计数」重复，压制：--no-tooltip: true
-     （守卫见 scripts/aria-tooltip-css.test.mts）。三级行同制。 */
-  --no-tooltip: true;
-  display: flex;
-  align-items: center;
-  /* v0.9.35：宿主全局 `button { justify-content: center }` —— 这一行是
-     `flex: 1` 撑满的，中心对齐会把「折叠箭头 + 地名 + 计数」整组挪到中间。 */
-  justify-content: flex-start;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-  padding: 0 4px;
-  border: none;
-  border-radius: var(--momo-r-2);
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* 大洲行（卡头）：13px / 600 / --momo-ink，24px 高 */
-.momo-locnode[data-depth='0'] .momo-locnode-row {
-  height: 24px;
-  font-size: var(--momo-fs-3);
-  font-weight: 600;
-  color: var(--momo-ink);
-}
-
-/* 国家行：12px / --momo-ink-3，20px 高（比卡头弱一档：它在大洲之内） */
-.momo-locnode[data-depth='1'] .momo-locnode-row {
-  height: 20px;
-  font-size: var(--momo-fs-2);
-  font-weight: 500;
-  color: var(--momo-ink-3);
-}
-
-/* 地点芯片：22px 胶囊 */
-.momo-locnode[data-depth='2'] .momo-locnode-row {
-  box-sizing: border-box;
-  height: 22px;
-  gap: 5px;
-  padding: 0 8px;
-  border: 1px solid var(--momo-line);
-  border-radius: var(--momo-r-pill);
-  background: var(--momo-surface-2);
-  font-size: var(--momo-fs-2);
-  font-weight: 500;
-  color: var(--momo-ink-2);
-}
-
-/* hover：行给 surface-2 底，芯片只提描边（它已经有底，再叠一层就糊了）。
-   选中那颗不给 hover——它已经是 accent-soft，再叠会让「选中」看着像悬停。 */
-.momo-locnode[data-depth='0'] .momo-locnode-row:not(.momo-locnode-row-on):hover,
-.momo-locnode[data-depth='1'] .momo-locnode-row:not(.momo-locnode-row-on):hover {
-  background: var(--momo-surface-2);
-}
-
-.momo-locnode[data-depth='2'] .momo-locnode-row:not(.momo-locnode-row-on):hover {
-  border-color: var(--momo-ink-6);
-}
-
-/* hover 行名转 accent（2026-10-12 同 .momo-menu-item / .momo-tagrow）：surface-2
-   底在四套浅色主题 1.02~1.11 等于没有，蓝字是读得出的信号；底色与 depth-2 的
-   ink-6 描边保持原样。选中态 = accent-soft 底 + accent 600，靠填充与字重区分——
-   .momo-locnode-row-on 两条规则在下方，同特异性下源码序在后，悬停选中行时
-   选中外观不被盖掉。 */
-.momo-locnode-row:hover .momo-locnode-label {
-  color: var(--momo-accent);
-}
-
-/* 选中（= 当前过滤节点）：accent-soft 底 + accent 字。祖先节点不高亮——「筛着
-   上海」时亚洲 / 中国都不亮，全屏只有一处金。外壳上的 .momo-locnode-on 只是
-   语义标记（可读性与测试锚点），**上色一律走行上的 .momo-locnode-row-on**：
-   外壳对卡片来说是整张卡的祖先，从它铺后代选择器会把整洲的国家一起染金。 */
-.momo-locnode-row-on {
-  background: var(--momo-accent-soft);
-}
-
-.momo-locnode[data-depth='2'] .momo-locnode-row-on {
-  border-color: var(--momo-accent-line);
-  font-weight: 600;
-}
-
-.momo-locnode-row-on .momo-locnode-label {
-  color: var(--momo-accent);
-  font-weight: 600;
-}
-
-.momo-locnode-row-on .momo-locnode-count {
-  color: var(--momo-accent);
-}
-
-.momo-locnode-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 计数：地名长短不一，等宽数字让一列里的数字对齐 */
-.momo-locnode-count {
-  flex: none;
-  font-family: var(--momo-num);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 大洲行的计数比地名低一档（12px ink-3）；国家行与芯片的更低一档
-   （11px ink-4——2026-10-01 起这棵树常驻，`lint:css:rules` 的弱墨阶门禁量出
-   ink-5 在十套方案上 < 4.5:1，按门禁给的建议收到 ink-4） */
-.momo-locnode[data-depth='0'] .momo-locnode-count {
-  font-size: var(--momo-fs-2);
-  color: var(--momo-ink-3);
-}
-
-.momo-locnode[data-depth='1'] .momo-locnode-count,
-.momo-locnode[data-depth='2'] .momo-locnode-count {
-  font-size: var(--momo-fs-1);
-  color: var(--momo-ink-4);
-}
-
-/* 窄档降级（2026-10-01 用户从「① 芯片只留地名不留计数 / ② 大洲卡折叠成单行 /
-   ③ 照排不管」里选了 ①）：侧栏拖到 200px 以下时，芯片里的计数让位给地名本身。
-   阈值实测在 LocTreeRows 的 LOC_TREE_NARROW_PX，这里只认类不认数值。 */
-.momo-loctree-narrow .momo-locnode[data-depth='2'] .momo-locnode-count {
-  display: none;
-}
-
 /* ---- 主区（设计稿 §1 .mn）---- */
 .momo-main {
   flex: 1;
@@ -4408,10 +4394,13 @@
   position: relative;
 }
 
-/* ---- 顶栏（设计稿 §1 .tb：64px / 24px 内距 / 10px 间距）---- */
+/* ---- 顶栏（设计稿 §1 .tb：64px / 24px 内距 / 10px 间距）----
+   2026-12-07 用户要求「上下空间稍微小一点，提供空间利用率」：64 → 52。
+   控件本身仍是 34px（搜索 / 分段 / 图标钮的既有尺寸不动），上下各留 9px；
+   窄面板换行时 min-height 只当下限，不会裁内容。 */
 .momo-topbar {
   flex-wrap: wrap;
-  min-height: 64px;
+  min-height: 52px;
   flex: none;
   display: flex;
   align-items: center;
@@ -4768,9 +4757,7 @@
 }
 
 .momo-content > .momo-group,
-.momo-content > .momo-flow,
-.momo-content > .momo-loc-flow,
-.momo-content > .momo-globe {
+.momo-content > .momo-flow {
   width: 860px;
   max-width: 100%;
   margin: 0 auto;
@@ -4825,455 +4812,7 @@
   color: var(--momo-accent);
 }
 
-/* ============================================================================
-   地点分组流（F1；组件 src/ui/shell/LocationFlow · 视觉稿 docs/design/mockups/location-view/）
-   ----------------------------------------------------------------------------
-   形制借日期组（组头 + 分隔线 + 组间距 18）。**组头不吸顶**（2026-10-09 用户报 Bug：
-   「卡片滚动的时候，地点名也应该参与滚动」）：组头属于自己那一组，跟着本组的卡片
-   一起滚走，与日期组头（.momo-group-head，static）同形制——「就像全部笔记里那样」。
-   这件事用户先后说过三次，三次同一个意思：
-     ① 2026-09-30「地点名不要固定，要跟随滚动，就像全部笔记里那样」——那轮把
-        v0.9.25 起的 sticky 改成了 static（真 Chromium 实测：sticky 下组头 top
-        恒为 0，滚 0→960px 一路钉在视口顶，正是用户不要的「地点名固定」）；
-     ② 2026-10-01 同一句被误读成「滚到哪一组、哪一组的名字停在顶上」，改回
-        sticky 并补了不透明底（--momo-page）与下沿细线当「边界表现」；
-     ③ 2026-10-09 用户明说「地点名也应该参与滚动」——sticky 那版就是 Bug。
-   **别改回 position: sticky**（理由同上）。「我在哪一组」另有两处不依赖吸顶的
-   信号：组头激活态 .momo-loc-head-on 与侧栏「全部地点」树的选中行。
-   sticky 专属的 top / z-index / 不透明底 / 下沿细线 / padding-top 随之全部退役：
-   没有「钉在顶上」就没有「卡片从底下穿过」，分界只剩 .momo-loc-rule 一条细线。
-   两组头从此同形制；独立类名（momo-loc-*）仍保留——同形状、不同语言，各改互不波及。
-   颜色全部走令牌。激活态只换「图标 + 组名」为 accent（设计稿 F1 点亮态原样），
-   条数不跟着换——它是「这组有多大」，不是定位信号。
-   ============================================================================ */
-
-.momo-loc-group + .momo-loc-group {
-  margin-top: 18px; /* 与 .momo-group + .momo-group 同值：两种分组流滚动节奏一致 */
-}
-
-.momo-loc-head {
-  /* BUG-212：组头的可及名是完整句（「北京，12 条」，LocationFlow 的 groupAria），
-     比可见的「地名 + 裸计数」多一个单位词、窄档计数被藏时更是唯一载体——名字留。
-     但悬停弹的同内容气泡与眼前这行字重复（组头还不是热区），压制：
-     --no-tooltip: true，守卫见 scripts/aria-tooltip-css.test.mts。 */
-  --no-tooltip: true;
-  /* 不吸顶，见文件头：组头跟着自己那一组滚走。别改回 position: sticky——真
-     Chromium 实测：sticky 下它 top 恒为 0（滚 0→960px 一路钉在视口顶），正是
-     用户 2026-09-30 / 10-09 两次不要的「地点名固定」。sticky 专属的 top /
-     z-index / 不透明底 / 下沿细线 / padding-top 一并退役：没有「钉在顶上」
-     就没有「卡片从底下穿过」，组头的分界只剩 .momo-loc-rule 一条细线。 */
-  position: static;
-  margin-bottom: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  /* 图标（mappin，currentColor）与组名同源：激活态只换这一行，两处一起翻 */
-  color: var(--momo-ink);
-}
-
-/* 定位中（store 的 locAnchor 命中本组；自动取消 / × 取消都由 slice 管） */
-.momo-loc-head-on {
-  color: var(--momo-accent);
-}
-
-.momo-loc-name {
-  font-size: var(--momo-fs-3);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-/* 组条数：与批量弹层右列同一个数（两处一处算，见 rows.ts 的 total）。
-   用 ink-4 不用设计稿字面的 ink-5——ink-5 当文字色在十套方案上全部低于 4.5:1
-   （3.11~4.37），ink-4 是判定表 ① 组里最弱的一档、且正是「计数」语义的既有令牌。 */
-.momo-loc-count {
-  font-family: var(--momo-num);
-  font-size: var(--momo-fs-2);
-  color: var(--momo-ink-4);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.momo-loc-rule {
-  flex: 1;
-  height: 1px;
-  background: var(--momo-line);
-}
-
-/* 组内不再有网格档（BUG-144，2026-10-09：分组档恒走单列窗口化列表，密度档整排
-   熄灭的地盘不该暗地里铺多列）。曾经为 `.momo-loc-group .momo-flow.momo-grid-flow`
-   { width: 100% } 兜的那条「把列表档 1076 收回来」规则随分支一起退役——
-   要恢复网格档就得把它带回来。 */
-
-/* ---- 交叉引用 pill（F1 卡片 meta 行；组件 src/ui/locations/locPills.tsx）----
-   多地点笔记在 meta 行（Spacer 之后、标签之前）展示「还在哪些组里」，点一颗即
-   跳到那一组。loc-soft 底 + loc 字：地点是内容不是强调，用专用色不用 accent
-   （accent 留给选中 / 危险）。loc × loc-soft 的对比度判定见 check-contrast 的
-   ②c 组（2026-10-12 从 sage × sage-soft 解耦：色值按各方案自己的 palette 重配，
-   墨夜照抄原值）。 */
-.momo-loc-pills {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-/* 带 .momo-app 前缀：(0,2,0) 才压过面板级 button reset 的 (0,1,1)（全表 0 枚
-   !important，底色按特异性与源码序赢，与 .momo-pop-btn 同一套打法）。
-   .momo-settings 那半是设置页预览（mock，2026-10-01 起地点 pill 也进预览卡）：
-   预览卡复用同一枚 pill 的外观，不能因为不在 .momo-app 里就退回裸按钮。 */
-.momo-app .momo-loc-pill,
-.momo-settings .momo-loc-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 20px;
-  flex: none;
-  padding: 1px 9px;
-  border: none;
-  border-radius: 9px;
-  background: var(--momo-loc-soft);
-  color: var(--momo-loc);
-  font-family: var(--momo-sans);
-  font-size: var(--momo-fs-2);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-/* hover = 实底反色（与 .momo-card-tag 的 hover 同一语言）；`button.` 限定只给真按钮。
-   2026-10-09 前这条限定的理由是那枚摆着不能点的「+N」span；收纳功能退役后 pills 里
-   全是按钮，限定仍留着——纪律是「非按钮的 pill 成员不吃 hover」，与有没有 span 无关。 */
-.momo-app button.momo-loc-pill:hover {
-  background: var(--momo-loc);
-  color: var(--momo-page);
-}
-
-/* 焦点环：两个宿主都列。预览里那枚是 span、吃不到 focus-visible，列上是为了一条
-   纪律——这个类只要带宿主前缀就双宿主同一条（v0.9.45 host-button-clash 的守卫会查），
-   也为 mock 哪天改用 <button> 时不用回来补。 */
-.momo-app .momo-loc-pill:focus-visible,
-.momo-settings .momo-loc-pill:focus-visible {
-  outline: 2px solid var(--momo-accent);
-  outline-offset: 1px;
-}
-
-/* 地点标签挂卡片底部（prefs.locPosition = 'bottom'，2026-10-01 拆分出的档）：
-   原先这里给一条 margin-top: 10px 与正文隔档，和底部 #标签 行同一视觉节奏。
-   locPosition 与 tagPosition **同时**拨到底部时，地点胶囊与 #标签 必须并排一行
-   （用户反馈分成了两排）——排布改由外层 .momo-card-foot（20-panel/020-card.css）
-   统一给，这条 margin 因此撤掉；-bottom 类本身留在 DOM 里作标记（测试与截图
-   场景靠它定位，见 scripts/baselines/css-class-refs.json 的登记）。 */
-
-/* ---- 地点模式空态（F5a；组件 src/ui/shell/EmptyStates.tsx 的 LocationEmpty）----
-   外壳复用 .momo-empty（20-panel.css：90px 顶距 / flex 列 / 居中），这里只补
-   两颗动作：描边 accent 的出口钮、frontmatter 示例卡。
-   示例卡是「第二条路」——文件里写一行，在不打断浏览的前提下说得清。
-   （2026-11-01 去掉了「去给笔记加地点」那颗 CTA，出口只剩一颗，仍沿用
-   原来的描边样式：`.momo-loc-empty-back` 幽灵钮随之删除。） */
-.momo-loc-empty-acts {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.momo-app .momo-loc-empty-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  flex: none;
-  margin-top: 8px;
-  padding: 0 13px;
-  border: 1px solid var(--momo-accent);
-  border-radius: var(--momo-r-4);
-  background: transparent;
-  color: var(--momo-accent);
-  font-family: var(--momo-sans);
-  font-size: var(--momo-fs-3);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-.momo-app .momo-loc-empty-cta:hover {
-  background: var(--momo-accent);
-  color: var(--momo-on-accent);
-}
-
-.momo-app .momo-loc-empty-cta:focus-visible {
-  outline: 2px solid var(--momo-accent);
-  outline-offset: 1px;
-}
-
-.momo-loc-empty-fm {
-  margin-top: 14px;
-  padding: 10px 14px;
-  border: 1px solid var(--momo-line-soft);
-  border-radius: var(--momo-r-3);
-  background: var(--momo-surface);
-  text-align: left;
-}
-
-.momo-loc-empty-fmhint {
-  margin-bottom: 6px;
-  font-size: var(--momo-fs-2);
-  line-height: 1.5;
-  color: var(--momo-ink-4);
-}
-
-/* 等宽走宿主变量（与 75-host / 80-settings 的代码块同源）；white-space: pre 是
-   硬需求——JSX 渲染的前导空格会被 HTML 折行规则吃掉，示例就丢了 YAML 缩进。 */
-.momo-loc-empty-fmcode {
-  font-family: var(--font-monospace, monospace);
-  font-size: var(--momo-fs-2);
-  line-height: 20px;
-  color: var(--momo-ink-2);
-  white-space: pre;
-}
-
-/* YAML 列表项与 Obsidian 序列化同形：key 下两空格缩进 */
-.momo-loc-empty-fmitem {
-  padding-left: 2ch;
-}
-
-/* ============================================================================
-   星球视图（F7；组件 src/ui/globe/GlobeStage · src/ui/globe/GlobeView）
-   ----------------------------------------------------------------------------
-   设计稿 docs/design/mockups/location-hierarchy-preview.html 画面三（2026-10-01 版式
-   重裁定）：一张「夜空」卡，球独占卡内（右侧地点列表整块撤掉，星球只是过滤
-   条件——点光点设 locFilter，卡下照常渲染分组流）。
-   三处与地点分组流不同：
-   ① 卡是**主题无关的深底**：夜光地球是一整套夜空隐喻，换到石案（浅色）
-      也必须是深底——否则夜景地球像一块脏补丁。所以这一卡的
-      色值**不走 themes/*.css 令牌**，在 .momo-globe-card 上以 --globe-* 局部
-      自定义属性自持一套（取值即设计稿 F7a 逐字值）。
-   ② 布局容器是卡自己：.momo-globe-card 挂 container-name: globe，球在窄档
-      缩到列宽居中由 @container globe 决定（95-responsive.css）。JS 侧
-      （GlobeView 的 ResizeObserver）量的正是同一个 .momo-globe-body 的宽
-      （= 卡片内容宽，与容器查询同源），两边阈值同为 560——不会 CSS 折了
-      JS 还以为宽着。
-   ③ 入口是**视图分段的第五颗**（2026-10-01 起）：v0.9.31④～2026-09-30 之间它
-      是顶栏密度分段旁一颗独立的 34×34 按钮（.momo-globebtn，复用 .momo-icon-btn
-      基类 + .momo-sortbtn 同款尺寸打法），用户要求「星球视图图标要进到视图选择里」
-      后搬进 DensitySegmented（withGlobe），样式随分段走——那两颗类连同这里的
-      规则一起删了，别照旧文档再加回来。
-   ============================================================================ */
-
-.momo-globe-card {
-  /* 缩放系数：GlobeStage 写在舞台的 style 上（1 = 设计稿原尺寸），CSS 只消费。
-     写成变量而不是让组件去算像素，是为了让窄档那条 @container 规则也能跟着缩放
-     走（两档共用这一个数，改一处改两处，见 95-responsive.css）。 */
-  --globe-zoom: 1;
-
-  /* 局部色板（设计稿 F7a 逐字值，深底上的反向墨阶）：
-     space/line  卡底与描边——比十套里最暗的 page 再沉一档：夜空该比界面沉；
-     gold        「灯光」：地点光点 / 选中标签。刻意不随方案走（石墨案 accent
-                 恰是 #d9a441，但石案的棕色光点会读成污渍）；
-     label       球上地名标签；
-     star        背景碎星（2026-10-01 比稿 v5 定稿，globeStars.ts 生成、
-                 .momo-globe-stars 渲染）。与 2026-10-01 上午删掉的球面装饰星
-                 不是一回事：那批画在叠层里、落在球面上；这批在卡层球后面。
-     设计稿里还有 glow/rim 两个「大气」色（#3d6a94 / #7fb2dd），v0.9.26 连同那两颗
-     描边圆一起删了——见 GlobeStage.tsx 那处注释：环画在球内侧，小饼要它去掉。
-     行名 / 条数 / 选中行底那一批（--globe-name/count/row-on/…）随右侧列表
-     整块删除（2026-10-01），别照旧文档再加回来。 */
-  --globe-space: #16171b;   /* 比十套里最暗的 page 再沉一档（BUG-46） */
-  --globe-space-line: #34363c;
-  --globe-gold: #d9a441;
-  --globe-label: #b2ada3;
-  --globe-star: #b9c4d4;
-
-  container-type: inline-size;
-  container-name: globe;
-  /* 背景碎星 .momo-globe-stars 是 absolute 的锚（container-type 的 layout
-     contain 理论上也当包含块，但定位锚要显式写，不靠 containment 的暗知识） */
-  position: relative;
-  padding: 16px;
-  border: 1px solid var(--globe-space-line);
-  border-radius: var(--momo-r-4);
-  background: var(--globe-space);
-  /* 这一条现在只是兜底，不再承担「把出框的球裁掉」这件事。缩放已改成真尺寸
-     （舞台宽高随 --globe-zoom 一起长，卡片跟着长高），所以正常路径下球不会碰到
-     卡沿。留着它是为了窄到列宽那条档：那里宽度被 min() 夹住而高度由 aspect-ratio
-     跟放大的宽度走，两者一旦不同步就仍可能溢出——有它在，溢出的部分在卡沿裁掉，
-     而不是糊到卡外的分组流上。 */
-  overflow: hidden;
-}
-
-/* 星球档（2026-10-01 晚）：球与球下方那份常规列表是**同级两个块**（CardFlow 返回
-   fragment，见 GlobeView 文件头）。列表那几种根元素的 margin 已被上面的列宽规则
-   （`.momo-content > …`）归零，所以这里逐个点名补一条与组间距同量级的缝——
-   写 `.momo-globe + *` 特异性不够，会被那条盖掉。
-   球常驻（B 方案）：切走时球只是 hidden，不能让它的「相邻」规则继续生效——隐藏的球
-   不占位，它后面那块（其他模式的第一块）要补回顶距。 */
-.momo-globe[hidden] {
-  display: none;
-}
-
-.momo-content > .momo-globe[hidden] + * {
-  margin-top: var(--top-gap);
-}
-
-.momo-globe:not([hidden]) + .momo-group,
-.momo-globe:not([hidden]) + .momo-flow,
-.momo-globe:not([hidden]) + .momo-focus-wrap,
-.momo-globe:not([hidden]) + .momo-empty {
-  margin-top: 18px;
-}
-
-.momo-globe-body {
-  display: flex;
-  justify-content: center; /* 右表撤掉后球独占卡内：居中，别贴左 */
-  gap: 16px;
-}
-
-/* ---- 背景碎星（组件 GlobeView 的 .momo-globe-stars；纯装饰）----
-   2026-10-01 用户比稿（planet-view-mock v5）定稿：夜空卡要有一层素净碎星。
-   位置 / 半径 / 不透明度由 globeStars.ts 固定种子生成（确定性，测试逐颗可钉），
-   这里只给铺放方式与颜色：
-   ① 画在 .momo-globe-body **之前** = canvas 的球后面——球盘不透明，星只可能
-      露在球外，「星点落在地球上」（2026-10-01 上午那批球面装饰星被删的原因）
-      在结构上不可能复发；
-   ② pointer-events: none——拖拽 / 缩放手势全在舞台上，星层不许截事件；
-   ③ circle 的 cx/cy 用百分比、r 用 px（无 viewBox 的 SVG user unit = px），
-      卡面宽高比怎么变星都是正圆。 */
-.momo-globe-stars {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.momo-globe-stars circle {
-  fill: var(--globe-star);
-}
-
-/* ---- 星球舞台（canvas + SVG 叠层；组件 GlobeStage）---- */
-.momo-globe-stage {
-  /* BUG-212：canvas 对读屏不可见，stageAria 是它的旁白（role=img 的可及名）——
-     但鼠标在球上划动 / 拖拽 / 缩放是常态，Obsidian 会把这条长名弹成黑底气泡
-     （body 委托 pointerover[aria-label]，位置默认 bottom 顶在卡片下沿）。
-     旁白留给读屏，气泡整体跳过（--no-tooltip: true，Obsidian 源码判
-     getComputedStyle(...).trim() === "true"；守卫见 scripts/aria-tooltip-css.test.mts）。 */
-  --no-tooltip: true;
-  position: relative; /* SVG 叠层 absolute 的锚 */
-  /* 缩放走真尺寸：宽高都乘 --globe-zoom（GlobeStage 写在 style 上，默认 1）。
-     **不能用 transform: scale()**——布局盒子不跟着长，放大后的球会溢出卡片，
-     被 .momo-globe-card 的 overflow: hidden 沿卡沿切掉（2026-10-01 用户报
-     「地图扩大之后地球会被遮盖」）。真尺寸下卡片随之长高，球永远完整，
-     而且命中换算 / 拖拽灵敏度 / 画布缓冲利用率三处都自动跟着对。 */
-  width: calc(400px * var(--globe-zoom, 1));
-  height: calc(400px * var(--globe-zoom, 1));
-  aspect-ratio: 1 / 1; /* 堆叠档宽度收窄时高等自适应，球不变形 */
-  flex: none;
-  /* 拖拽是这个舞台的手势：别让浏览器把横拖读成页面滚动或文本选中 */
-  touch-action: none;
-  user-select: none;
-  cursor: grab;
-}
-
-.momo-globe-stage:active {
-  cursor: grabbing;
-}
-
-.momo-globe-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  /* 正交投影的球外接正方形：四角无内容，正圆裁掉残点 */
-  border-radius: 50%;
-}
-
-.momo-globe-overlay {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* 锚点圈组：常态三圈（halo 虚 / mid 灰 / dot 实），选中五圈（halo 更大更虚
-   + halo2 + ring 描边 + mid + dot 略大）。半径是逐面写在组件里的
-   （设计稿逐字值），这里只给色与不透明度。背景碎星不在这一层——它住在
-   GlobeView 的卡层 .momo-globe-stars（球后面），见上面那段的注释。 */
-.momo-globe-halo {
-  fill: var(--globe-gold);
-  opacity: 0.12;
-}
-
-.momo-globe-halo2 {
-  fill: var(--globe-gold);
-  opacity: 0.16;
-}
-
-.momo-globe-ring {
-  fill: none;
-  stroke: var(--globe-gold);
-  stroke-opacity: 0.45;
-  stroke-width: 1.5;
-}
-
-.momo-globe-mid {
-  fill: var(--globe-gold);
-  opacity: 0.32;
-}
-
-.momo-globe-dot {
-  fill: var(--globe-gold);
-}
-
-/* 选中态：光晕再虚一档（15.5 半径配 0.1，与常态 8 半径的 0.12 同浓度），标签翻金
-   （金只在悬停那一刻看得见）。球上的「选中」主要靠圈组的形态差（五圈 vs 三圈），
-   不加勾也不加圈。 */
-.momo-globe-overlay .is-on .momo-globe-halo {
-  opacity: 0.1;
-}
-
-/* 地名标签（v0.9.26 按小饼要求）：球上不再常驻地名，**鼠标悬停到那颗光点才浮出来**。
-   「转动时一律没有字」那一半由组件保证（球在动时标签整个不渲染，见 GlobeOverlay），
-   这里只管「静止时怎么出现」：默认透明，悬停过渡到 1（120ms 够看出是浮出来的，
-   又不至于跟手慢半拍）。
-   两个容易踩的点：
-   ① opacity: 0 的元素**仍然可命中**——标签必须 pointer-events: none，否则每颗点
-      左右各多出一块看不见的悬停区，宽度还随地名长短变（悬停范围就不确定了）；
-   ② 悬停范围交给 .momo-globe-hit 那颗圈，不用光点自己（它只有 2.6~8 视盒单位，
-      鼠标压不准）。 */
-.momo-globe-label {
-  fill: var(--globe-label);
-  font-family: var(--momo-sans);
-  font-size: var(--momo-fs-1);
-  opacity: 0;
-  transition: opacity 120ms ease;
-  pointer-events: none;
-}
-
-/* 用 :where() 包住类名不是装饰：`.momo-globe-overlay g:hover .momo-globe-label` 是
-   (0,3,1)，会越过 stylelint 的 selector-max-specificity 预算（0,3,0）；:where() 不带
-   特异性，于是这条是 (0,2,1)——照样压过基类的 (0,1,0)，但不再往预算上记账。
-   （与 80-settings.css 的 `:where(.is-ghost)` 同一个手法。） */
-.momo-globe-overlay g:hover :where(.momo-globe-label) {
-  opacity: 1;
-}
-
-/* 悬停圈：不可见，只负责给「悬停」一个明确范围。半径 = 轻点选中的 HIT_RADIUS(12)，
-   于是「看得到名字」和「点得中」是同一个圈；它也压在最上层，圈里的事件照样冒泡到舞台。 */
-.momo-globe-hit {
-  fill: none;
-  pointer-events: all;
-}
-
-.momo-globe-overlay .is-on .momo-globe-label {
-  fill: var(--globe-gold);
-}
-
-/* 球下方的分组流（星球 = 过滤条件）：与卡片之间留一档组间距（卡外的交互
-   提示 .momo-globe-hint 已随 copy.location.globe.hint 一起删，2026-10-01） */
-.momo-globe > .momo-loc-flow {
-  margin-top: 18px;
-}
+/* ---- 卡片基础样式（原 115-card.css 的后半，随星球视图移除迁出）---- */
 
 /* 卡片流（设计稿 §1 .col / .card） */
 /* 卡片（设计稿 §1 .card：白底 / 1px 描边 / 16 圆角 / 14 内距）。**悬停只浮起**：
@@ -5287,6 +4826,17 @@
 .momo-card:hover {
   box-shadow: var(--momo-shadow-pop);
 }
+
+/* 卡片标记色（2026-12-07）：只覆盖卡片自己的 `--momo-card`，底座的
+   `background: var(--momo-card)` 以及焦点档的 color-mix 都自动跟着走——
+   不要在每条规则上各写一份 background，也别改 --momo-line / 墨阶。
+   无标记的卡不带这些类，DOM / 计算样式与升级前逐字节一致。 */
+.momo-card.momo-card-mark-yellow { --momo-card: var(--momo-mark-yellow); }
+.momo-card.momo-card-mark-orange { --momo-card: var(--momo-mark-orange); }
+.momo-card.momo-card-mark-red { --momo-card: var(--momo-mark-red); }
+.momo-card.momo-card-mark-green { --momo-card: var(--momo-mark-green); }
+.momo-card.momo-card-mark-blue { --momo-card: var(--momo-mark-blue); }
+.momo-card.momo-card-mark-purple { --momo-card: var(--momo-mark-purple); }
 
 .momo-card-meta {
     display: flex;
@@ -5437,7 +4987,7 @@
 }
 
 /* ---- 卡片右键菜单（置顶入口；菜单型浮层，0.9.0 起并入浮层骨架）----
-   菜单型浮层豁免头部，用最小容器（内缩 6px），规格与其他浮层共用。
+   菜单型浮层豁免头部，用最小容器，规格与其他浮层共用。
    它是全屏定位元素（层级 --momo-z-menu），**不能**和批量弹层共用遮罩类
    .momo-pop-mask——旧的 .momo-menu-overlay 同时当遮罩（38）与它的全屏
    容器（1200），两个 z-index 并存就是设计稿说的「错层」。关闭由
@@ -5454,6 +5004,41 @@
   background: var(--momo-card);
   box-shadow: var(--momo-shadow-float);
   font-family: var(--momo-sans);
+}
+
+/* 卡片右键菜单的紧凑档（2026-12-07 视觉收紧）。
+   菜单已有「操作 / 颜色 / 删除」三组内容，沿用骨架的 160px 起宽会把六格颜色挤成
+   两行。这里定宽 220px：操作项保持 32px 易点高度，六格颜色一行铺开；分组线与
+   危险色只作用于这一档，排序 / 筛选菜单仍走原来的骨架。
+   ⚠️ 改这里的度量同步改 CardContextMenu 的 MENU_W / MENU_H（落点夹取用的估值）。 */
+.momo-pop-menu.momo-card-menu {
+  min-width: 0;
+  width: 220px;
+  max-width: calc(100% - 16px);
+  padding: 6px;
+  /* 小窗口下可滚动，不被视口截掉（落点由 CardContextMenu 按实测尺寸钳位）。 */
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+}
+
+.momo-pop-menu.momo-card-menu .momo-pop-menu-item {
+  height: 32px;
+  justify-content: flex-start;
+  gap: 10px;
+  color: var(--momo-ink-2);
+  text-align: left;
+}
+
+.momo-card-menu .momo-pop-menu-item > span {
+  flex: 1;
+  text-align: left;
+}
+
+.momo-card-menu-sep {
+  height: 1px;
+  margin: 5px 6px;
+  border: 0;
+  background: var(--momo-line-soft);
 }
 
 .momo-app .momo-pop-menu-item {
@@ -5484,9 +5069,203 @@
   color: var(--momo-accent);
 }
 
+.momo-card-menu .momo-pop-menu-item-on {
+  background: var(--momo-accent-soft);
+}
+
+.momo-card-menu .momo-pop-menu-item:focus-visible {
+  outline: none;
+  background: var(--momo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--momo-accent-line);
+  color: var(--momo-accent);
+}
+
+.momo-card-menu .momo-pop-menu-item-danger {
+  color: var(--momo-danger);
+}
+
+.momo-card-menu .momo-pop-menu-item-danger:hover,
+.momo-card-menu .momo-pop-menu-item-danger:focus-visible {
+  background: color-mix(in srgb, var(--momo-danger) 10%, transparent);
+  box-shadow: none;
+  color: var(--momo-danger);
+}
+
+/* ---- 卡片标记色菜单（2026-12-07）----
+   六格色块 + 一行「无颜色」。色块用 `-strong` 令牌（一眼分清六色），卡片本体
+   用 22% 混进卡片底色的 `--momo-mark-*`（见 00-tokens.css）。选中态用外扩描边，
+   不挂勾——六种底色深浅不一，同一枚 ink 色勾不可能同时清楚。
+   操作行调色板与右键菜单共用这一套圆形色块，宽度按六格一排 + 8px 间距定为 220px。 */
+.momo-pop-menu.momo-card-colormenu {
+  width: 220px;
+  padding: 10px;
+}
+
+.momo-card-colormenu-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.momo-app .momo-card-swatch {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--momo-r-pill);
+  box-shadow: inset 0 0 0 1px var(--momo-ink-6);
+  cursor: pointer;
+  transition: box-shadow 120ms ease;
+}
+
+.momo-app .momo-card-swatch:hover {
+  box-shadow: inset 0 0 0 2px var(--momo-card), 0 0 0 1px var(--momo-ink-6);
+}
+
+.momo-app .momo-card-swatch.is-on {
+  outline: 2px solid var(--momo-ink);
+  outline-offset: 2px;
+}
+
+.momo-app .momo-card-swatch:focus-visible {
+  outline: 2px solid var(--momo-accent);
+  outline-offset: 2px;
+}
+
+.momo-app .momo-card-swatch-yellow { background: var(--momo-mark-yellow-strong); }
+.momo-app .momo-card-swatch-orange { background: var(--momo-mark-orange-strong); }
+.momo-app .momo-card-swatch-red { background: var(--momo-mark-red-strong); }
+.momo-app .momo-card-swatch-green { background: var(--momo-mark-green-strong); }
+.momo-app .momo-card-swatch-blue { background: var(--momo-mark-blue-strong); }
+.momo-app .momo-card-swatch-purple { background: var(--momo-mark-purple-strong); }
+
+.momo-pop-menu.momo-card-colormenu .momo-card-colormenu-none {
+  justify-content: flex-start;
+  height: 28px;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 0 6px;
+  font-size: var(--momo-fs-2);
+  color: var(--momo-ink-3);
+}
+
+.momo-pop-menu.momo-card-colormenu .momo-card-colormenu-none:hover,
+.momo-pop-menu.momo-card-colormenu .momo-card-colormenu-none:focus-visible,
+.momo-pop-menu.momo-card-colormenu .momo-card-colormenu-none[aria-checked="true"] {
+  background: var(--momo-accent-soft);
+  box-shadow: none;
+  color: var(--momo-accent);
+}
+
+/* 右键菜单里的颜色区（2026-12-07）：标题右侧放「无颜色」，六格色块横向一排。
+   圆形色块比大色板更像「标记」而不是「填色」，选中态用外扩描边，不挂勾——
+   六种底色深浅不一，同一枚勾色不可能同时清楚。 */
+.momo-card-menu-colorhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px 0;
+}
+
+.momo-card-menu-colors .momo-pop-seclabel {
+  padding: 0;
+  text-align: left;
+}
+
+.momo-card-menu-colorhead .momo-card-colormenu-none {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: auto;
+  height: 24px;
+  flex: none;
+  gap: 4px;
+  margin: 0;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--momo-r-2);
+  background: transparent;
+  font: inherit;
+  font-size: var(--momo-fs-1);
+  color: var(--momo-ink-3);
+  text-align: left;
+  cursor: pointer;
+}
+
+.momo-card-menu-colorhead .momo-card-colormenu-none:hover,
+.momo-card-menu-colorhead .momo-card-colormenu-none:focus-visible,
+.momo-card-menu-colorhead .momo-card-colormenu-none[aria-checked="true"] {
+  background: var(--momo-accent-soft);
+  color: var(--momo-accent);
+}
+
+.momo-card-menu-colors .momo-card-colormenu-grid {
+  margin: 2px 4px 0;
+}
+
+/* 当前已标记时，操作行的调色盘图标染上该色（淡色块在按钮上不够显眼，
+   用 strong 令牌只染 14px 的描边图标）。 */
+.momo-app .momo-card-act-color-yellow.is-on { color: var(--momo-mark-yellow-strong); }
+.momo-app .momo-card-act-color-orange.is-on { color: var(--momo-mark-orange-strong); }
+.momo-app .momo-card-act-color-red.is-on { color: var(--momo-mark-red-strong); }
+.momo-app .momo-card-act-color-green.is-on { color: var(--momo-mark-green-strong); }
+.momo-app .momo-card-act-color-blue.is-on { color: var(--momo-mark-blue-strong); }
+.momo-app .momo-card-act-color-purple.is-on { color: var(--momo-mark-purple-strong); }
+
+/* ---- 卡片图片分享的离屏导出宿主 ---- */
+
+/* 复用 .momo-app 的令牌与卡片选择器，但把面板布局全部覆盖成一张静态画布。 */
+.momo-app.momo-share-export {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 720px;
+  height: auto;
+  margin: 0;
+  padding: 16px;
+  overflow: visible;
+  container-type: normal;
+  box-sizing: border-box;
+  background: var(--momo-page);
+  color: var(--momo-ink);
+  font-family: var(--momo-sans);
+  pointer-events: none;
+}
+
+.momo-share-export .momo-card {
+  margin: 0;
+  cursor: default;
+}
+
+/* 净化时先摘掉源卡片的内联几何 / 状态，再由导出宿主统一接管。 */
+.momo-share-export .momo-card.momo-share-card-normalized {
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  transform: none;
+  filter: none;
+  opacity: 1;
+  box-shadow: var(--momo-shadow-float);
+  cursor: default;
+}
+
+.momo-share-export .momo-share-media-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border-radius: var(--momo-r-4);
+  background: var(--momo-surface-2);
+  color: var(--momo-ink-3);
+  font-size: var(--momo-fs-3);
+}
 /* ---- 排序控件（v0.9.19）：一颗图标按钮 + 锚定在它下方的两段式菜单 ----
-   菜单本体复用上面那套 .momo-pop-menu（卡片右键菜单：160px 起 / 项高 32 / 选中用
-   签名色），这一节只补四件它没有的：① 锚定定位（右键菜单是 JS 换算鼠标坐标）；
+   菜单本体复用上面那套 .momo-pop-menu（骨架：160px 起 / 项高 32 / 选中用
+   签名色；卡片右键菜单另有 .momo-card-menu 紧凑档，不在这条链上），这一节只补
+   四件它没有的：① 锚定定位（右键菜单是 JS 换算鼠标坐标）；
    ② 两组之间的细分隔线；③ 按钮的 34px 尺寸（基类 30 会矮同族一档，见下）；
    ④ 菜单宽度收窄到内容宽（勾列删掉后 160px 白留 50+px，见下）。
    **除宽度外没有第二套浮层骨架。** */
@@ -5556,6 +5335,15 @@
 
 .momo-card .momo-card-body:hover {
   background: var(--momo-surface);
+}
+
+/* 标记色卡片正文 hover 不换底（2026-12-18 用户报「给卡片标记颜色后，鼠标放上去的
+   时候，文字区域颜色都变了」）：卡片底色是用户选的那一档，换上中性 --momo-surface
+   等于在彩底上挖出一块白/灰块。悬停反馈由卡片自己的投影承担（115-card.css
+   的 .momo-card:hover）。选择器与上一条同为 (0,3,0)，靠源序在后取胜；只读 / 多选
+   那两条本就是 transparent，不受影响。 */
+.momo-card-mark .momo-card-body:hover {
+  background: transparent;
 }
 
 /* 懒渲染占位：正文进视口前 600px 才跑 MarkdownRenderer（MarkdownBody 的就近
@@ -5875,7 +5663,7 @@
     悬停换成几乎看不见的 shadow-card，卡一悬停反而变扁——用户 2026-10-13 报障
     「hover 前后对调一下」，根因就是这条。
     卡片投影语言已统一成「静止扁平 / 悬停浮起」（底座见 80-settings/090-ui-scale.css
-    的 .momo-card、悬停见 60-design/110-globe.css 的 .momo-card:hover），只读态跟随
+    的 .momo-card、悬停见 60-design/115-card.css 的 .momo-card:hover），只读态跟随
     同一套语言即可：只读真正差的只剩「正文不能改 / 操作行只留那一枚铅笔」。 */
 .momo-card.momo-card-readonly {
   cursor: default;
@@ -6032,10 +5820,105 @@
   gap: 6px;
 }
 
-.momo-heat-range {
-   font-size: var(--momo-fs-1);
-   color: var(--momo-ink-3);
- }
+/* 右侧月份是可交互入口：保留原来的小字语气，但补足 button 重置与键盘焦点。
+   宿主全局 button 规则会改字体 / 高度 / 居中，所以这一族一律带 .momo-app 前缀。 */
+.momo-app .momo-heat-range {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  height: auto;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--momo-r-2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--momo-ink-3);
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-1);
+  line-height: 1.4;
+  text-align: right;
+  cursor: pointer;
+}
+
+.momo-heat-head .momo-sidebar-title {
+  flex: none;
+}
+
+.momo-app .momo-heat-range:hover {
+  background: var(--momo-surface-2);
+  color: var(--momo-ink-2);
+}
+
+.momo-app .momo-heat-range:focus-visible,
+.momo-app .momo-heatmonth-option:focus-visible,
+.momo-app .momo-heatmonth-arrow:focus-visible {
+  outline: 2px solid var(--momo-accent);
+  outline-offset: 1px;
+}
+
+.momo-heat-range-icon {
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.momo-heat-range[aria-expanded='true'] .momo-heat-range-icon {
+  transform: rotate(180deg);
+}
+
+/* 月份切换 dialog：年份翻页 + 12 个月单选。点中即应用，底栏只留「本月」与「取消」。 */
+.momo-heatmonth-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.momo-heatmonth-year {
+  color: var(--momo-ink);
+  font-size: var(--momo-fs-3);
+  font-weight: 600;
+}
+
+.momo-app .momo-heatmonth-arrow {
+  flex: none;
+}
+
+.momo-heatmonth-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.momo-app .momo-heatmonth-option {
+  min-height: 32px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--momo-r-3);
+  background: transparent;
+  color: var(--momo-ink-2);
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-2);
+  cursor: pointer;
+}
+
+.momo-app .momo-heatmonth-option:hover:where(:not(:disabled)) {
+  background: var(--momo-surface-2);
+  color: var(--momo-ink);
+}
+
+.momo-app .momo-heatmonth-option[aria-pressed='true'] {
+  border-color: var(--momo-accent);
+  background: var(--momo-accent-soft);
+  color: var(--momo-accent);
+  font-weight: 600;
+}
+
+.momo-app .momo-heatmonth-option:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 
 /* ---- 回顾（设计稿 §3：整页居中 / 780px 内容宽 / 卡片 + 图表）---- */
 .momo-review-col {
@@ -6103,7 +5986,7 @@
    （含自带的引述块语言、相对时间、页脚那颗「在 Obsidian 中打开」）整块退役，
    版面 / 时间戳 / 字数 / 操作行 / 点正文打开全部由 Card 那条路径负责。
    这里只留回顾页自己的框：内容列、头部、进度条、底部两键、完成态。
-   唯一多出来的一条是 `.momo-card-tag-locked` / `.momo-loc-pill-locked`：
+   唯一多出来的一条是 `.momo-card-tag-locked`：
    筛选锁着时 pill 只作展示——见下面那段。 */
 
 /* 卡片与进度条之间那道间距（旧 `.momo-review-card` 自带的 margin-top，
@@ -6118,8 +6001,7 @@
    span 上：不指针、没有 hover 反色（那两条 hover 本就限在 `button.` 上，
    见 20-panel/080-tagchips.css 与 60-design/090-locpills.css 的同一纪律），
    选中环照旧按 `filterTags` 点亮——那正是「这批是按什么筛出来的」。 */
-.momo-app .momo-card-tag-locked,
-.momo-app .momo-loc-pill-locked {
+.momo-app .momo-card-tag-locked {
   cursor: default;
 }
 
@@ -8343,110 +8225,6 @@
   display: block;
 }
 
-/* ---- 地点分页（F7 星球视图的坐标管理；组件 src/views/settings/LocTab.ts）----
-   两张表（坐标 / 大洲与国家，同形制）：每行 名称 | 条数 | 坐标（归属） | 来源 | 动作，
-   编辑态把动作列换成两个输入 + 保存 / 取消（行结构不变，只是尾部几格换内容）。
-   坐标 / 条数走等宽数字：不同行的同一列要竖着对得齐（tabular-nums）。
-   上面的「手填新坐标」/「手填新归属」两块添加入口与它们的 .momo-set-loc-add* 规则
-   已于 2026-10-11 按用户要求整块删除（写入口只剩行内「填写 / 修改 / 移除」）。 */
-/* 列表：纵列；行间分隔线由行自带（不用 gap——线要连到文字两侧的边缘外） */
-.momo-settings .momo-set-loc-list {
-  display: flex;
-  flex-direction: column;
-}
-.momo-settings .momo-set-locrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-}
-/* 行间 1px：加在相邻行顶部，末行下缘不跟线（块自带 padding 16 收口） */
-.momo-settings .momo-set-locrow + .momo-set-locrow {
-  border-top: 1px solid var(--momo-line-soft);
-}
-/* 名称：13/500，超长省略；编辑态两个输入框跟在它后面（同样靠它撑位） */
-.momo-settings .momo-set-locrow-name {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--momo-fs-3);
-  font-weight: 500;
-  color: var(--momo-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.momo-settings .momo-set-locrow-count {
-  flex: none;
-  font-family: var(--momo-num);
-  font-size: var(--momo-fs-2);
-  color: var(--momo-ink-4);
-  font-variant-numeric: tabular-nums;
-}
-/* 坐标：固定一栏右对齐，`39.90, 116.40` 一栏装下；无坐标走 is-none 暗一档 */
-.momo-settings .momo-set-locrow-coord {
-  flex: none;
-  width: 108px;
-  text-align: right;
-  font-family: var(--momo-num);
-  font-size: var(--momo-fs-2);
-  color: var(--momo-ink-2);
-  font-variant-numeric: tabular-nums;
-}
-.momo-settings .momo-set-locrow-coord.is-none {
-  color: var(--momo-ink-4);
-}
-/* 归属（v0.9.30「大洲与国家」块的中列）：`亚洲 · 中国`。与坐标列同一形制
-   （固定一栏右对齐、is-none 暗一档），两处差别：普通字体（归属是文本不是数字，
-   tabular-nums 没有可对齐的意义）+ 宽一档（两个地名加连接符比
-   `39.90, 116.40` 长，108px 装不下会省略号）。 */
-.momo-settings .momo-set-locrow-region {
-  flex: none;
-  width: 132px;
-  text-align: right;
-  font-family: var(--momo-sans);
-  font-size: var(--momo-fs-2);
-  color: var(--momo-ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.momo-settings .momo-set-locrow-region.is-none {
-  color: var(--momo-ink-4);
-}
-/* 来源：内置 / 手填两枚小札（11px 弱一档，固定一栏） */
-.momo-settings .momo-set-locrow-src {
-  flex: none;
-  width: 28px;
-  text-align: center;
-  font-size: var(--momo-fs-1);
-  color: var(--momo-ink-4);
-}
-/* 动作列：贴右缘；gap 6 与按钮族一致（保存是次级 plain，其余 ghost） */
-.momo-settings .momo-set-locrow-acts {
-  flex: none;
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-/* 一条地点都没用过：列表位置上的空态一句话 */
-.momo-settings .momo-set-loc-empty {
-  padding: 6px 0;
-  font-size: var(--momo-fs-2);
-  line-height: 1.6;
-  color: var(--momo-ink-4);
-}
-/* 校验行：行内没有警示槽，挂块级一行；默认收起，.is-show 才现身 */
-.momo-settings .momo-set-loc-warn {
-  display: none;
-  font-size: var(--momo-fs-2);
-  line-height: 16px;
-  color: var(--momo-warn);
-}
-.momo-settings .momo-set-loc-warn.is-show {
-  display: block;
-}
-
 /* ---- 标签分页（失效标签体检；组件 src/views/settings/TagsTab.ts）----
    一张卡：块头写「失效标签」+ 摘要，下面是动作行（一颗「全部修复」+ 一颗
    「重新检查」），再下面是清单——每行 原样标签 | → 修复后 | 条数 | 动作。
@@ -8755,7 +8533,7 @@
 .momo-ui-gap-md { --momo-ui-gap: 10px; }
 .momo-ui-gap-lg { --momo-ui-gap: 16px; }
 /* 卡片投影语言（2026-10-13 用户报障「hover 前后对调一下」后统一）：
-   静止**扁平**（不画投影）、悬停只浮起（--momo-shadow-pop，见 60-design/110-globe.css；
+   静止**扁平**（不画投影）、悬停只浮起（--momo-shadow-pop，见 60-design/115-card.css；
    那条同时钉住「悬停不动描边」——用户同日追加「Hover 的时候不要有黑色边框」）。
    此前是反的：静止挂着 pop 投影（观感「看起来是悬浮的」），而只读态悬停又被
    170-readonly.css 那条复位换成几乎看不见的 shadow-card，于是「一悬停反而变扁」。
@@ -8949,7 +8727,7 @@
    （--momo-ui-fs-body 由 mock.ts 内联在卡上，所以这条折算拿得到当期值）。
    2026-10-13：卡片的悬停反馈（.momo-card:hover 的 pop 投影）也要在这里按住——
    预览是「摆出来给你看的一张卡」，不该跟着指针变。描边不必管：卡片悬停本来就不动
-   描边（见 60-design/110-globe.css）。 */
+   描边（见 60-design/115-card.css）。 */
 .momo-settings .momo-set-mock-stage .momo-card {
   cursor: default;
   --momo-ui-fs-tags: calc(var(--momo-ui-fs-body) - 1.5px);
@@ -9177,9 +8955,7 @@
   }
 
   .momo-content > .momo-group,
-  .momo-content > .momo-flow,
-  .momo-content > .momo-loc-flow,
-  .momo-content > .momo-globe {
+  .momo-content > .momo-flow {
     width: 100%;
   }
 }
@@ -9272,31 +9048,6 @@
   }
 }
 
-/* ---- 星球视图：宽档球居中 → 窄档缩到列宽（命名容器 globe = .momo-globe-card）----
-   560 与 GlobeView 的 GLOBE_WIDE_PX 是同一个数：CSS 折布局、JS 镜像管滚轮
-   启用与否（容器查询管不了「要不要 preventDefault」）。JS 量的 .momo-globe-body
-   宽正是这个容器的内容宽，两边不会算出两个答案。 */
-@container globe (max-width: 559px) {
-  .momo-globe-body {
-    flex-direction: column;
-  }
-
-  /* 堆叠档球缩到列宽（不超过放大后的尺寸），居中；高度跟 aspect-ratio 走。
-     这里的 height: auto 不是多余的：基类钉着 height: calc(400px · zoom)，
-     而宽高都不是 auto 时 aspect-ratio 会被**忽略**——卡片窄到 400 以下
-     （分屏 / 手机）时舞台就成了 250×400 的长方形，canvas 被拉成竖椭圆，
-     而 SVG 叠层自己保比例，于是锚点离开它标的那块地。显式 auto 才真让高度跟着宽度走。
-     上限也要乘 --globe-zoom：窄档虽然滚轮缩放关着（面板自身可能就在滚，截滚轮会把
-     「滚列表」变成「放大星球」，见 GlobeView 的 zoomable），但从宽档带过来的缩放值还在，
-     上限不跟着乘的话球会比宽档里看起来更大。 */
-  .momo-globe-stage {
-    width: 100%;
-    max-width: calc(400px * var(--globe-zoom, 1));
-    height: auto;
-    margin: 0 auto;
-  }
-}
-
 /* 480px 以下：只留最省空间的排布——外边距收一档，横排卡片改满宽。
    （P3 并块：原 480 四块合一；内部顺序 = 原四块的先后，块间相对位置不变。
     三条窄档规则随之恢复「后来者胜」：search-wrap 的 flex、content 的内距、
@@ -9327,12 +9078,6 @@
 
   /* 多选操作条在窄面板只占一行：flex1 的位置在这一档回收 */
   .momo-topbar > .momo-flex1 {
-    display: none;
-  }
-
-  /* 地点组头在这一档收起条数：组名 + mappin 之外再挂一串数字，窄侧栏里组头一行
-     放不下；条数在组内卡片上与侧栏「全部地点」树的右列都读得到，不丢信息。 */
-  .momo-loc-count {
     display: none;
   }
 

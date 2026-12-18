@@ -24,7 +24,10 @@
 //    内容会被顶下去——按高度差补 `scrollTop`，把 visually stable 拉回来
 //    （与 FocusScroll 的 `settleDrift` 同属漂移修正那一类；它那只「高度采样 + 视口
 //    上缘外长高补偿」的共享 RO 已随一屏一卡退场，见 FocusScroll.tsx 的 v0.9.15 注释。
-//    这里的 RO 是一处集中）。
+//    这里的 RO 是一处集中）。**2026-12-07 滚动反馈分输入处理**：滚轮滚动时高度
+//    变化必须立刻补偿，否则可见内容会被顶下去；拖动滚动条 / 触摸滑动时浏览器
+//    正按指针位置写 scrollTop，立刻补会抢方向盘，所以只累计 delta；手势期间
+//    还推迟新卡挂载 / 旧卡卸载，滚动条总长不随窗口变化，松手后再统一应用。
 // ④ **无 IO 回退**：没有 IntersectionObserver 的环境（jsdom / 老 Electron）里
 //  WindowSlot 直接渲染 children，**不套槽位**——那一侧没有窗口化可省（全都会
 //  挂载），套了只是白付 N 个组件实例；见过的 DOM 也与窗口化前逐字一致，存量
@@ -102,6 +105,109 @@ export function currentEstimate(): number {
 
 const slots = new WeakMap<Element, SlotInfo>()
 
+// ─── 滚动活跃度（2026-12-07「拖滚动条不跟手」）──────────────────────────────
+// 拖拽滚动条时浏览器按指针位置连续写 scrollTop；RO 锚点修正如果再写一笔，
+// 滑块就会「被拽一下、被推一下」。滚轮是相对增量，立刻补 delta 才能保住可视
+// 内容；滚动条 / 触摸是指针绝对定位，只累计 delta，手势停下后再补。指针手势
+// 期间还推迟 IO 的挂载 / 卸载，避免滚动条总长在拖拽过程中变化。
+const SCROLL_IDLE_MS = 120
+type ScrollInput = 'wheel' | 'scrollbar' | 'touch' | 'other'
+interface ScrollActivity {
+  lastAt: number
+  lastInput: ScrollInput
+  pointerDown: boolean
+  deferred: Map<Element, boolean>
+  pending: number
+  timer: number | null
+}
+const scrollActivity = new WeakMap<HTMLElement, ScrollActivity>()
+
+function ensureScrollActivity(scroller: HTMLElement): ScrollActivity {
+  let st = scrollActivity.get(scroller)
+  if (st) return st
+  const activity: ScrollActivity = {
+    lastAt: Number.NEGATIVE_INFINITY,
+    lastInput: 'other',
+    pointerDown: false,
+    deferred: new Map(),
+    pending: 0,
+    timer: null,
+  }
+  st = activity
+  scrollActivity.set(scroller, activity)
+  scroller.addEventListener(
+    'wheel',
+    () => {
+      activity.lastInput = 'wheel'
+      activity.lastAt = Date.now()
+    },
+    { passive: true },
+  )
+  scroller.addEventListener(
+    'pointerdown',
+    (event) => {
+      const rect = scroller.getBoundingClientRect()
+      const gutter = rect.width - scroller.clientWidth
+      const onScrollbar = gutter > 0 && event.clientX >= rect.right - gutter
+      activity.lastInput = onScrollbar ? 'scrollbar' : event.pointerType === 'touch' ? 'touch' : 'other'
+      activity.lastAt = Date.now()
+      if (activity.lastInput === 'other') return
+      if (activity.timer !== null) window.clearTimeout(activity.timer)
+      activity.timer = null
+      activity.pointerDown = true
+      const finish = (): void => {
+        window.removeEventListener('pointerup', finish)
+        window.removeEventListener('pointercancel', finish)
+        activity.pointerDown = false
+        for (const [el, mounted] of activity.deferred) {
+          const info = slots.get(el)
+          if (info && info.mounted !== mounted) {
+            info.mounted = mounted
+            info.set(mounted)
+          }
+        }
+        activity.deferred.clear()
+        activity.lastAt = Date.now()
+        scheduleFlush(scroller, activity)
+      }
+      window.addEventListener('pointerup', finish)
+      window.addEventListener('pointercancel', finish)
+    },
+    { passive: true },
+  )
+  scroller.addEventListener(
+    'scroll',
+    () => {
+      const cur = scrollActivity.get(scroller)
+      if (!cur) return
+      cur.lastAt = Date.now()
+      // 指针手势期间累计的 delta：只要还有 scroll 事件，就不断把 flush 往后推。
+      if (cur.pending !== 0) scheduleFlush(scroller, cur)
+    },
+    { passive: true },
+  )
+  return st
+}
+
+function scheduleFlush(scroller: HTMLElement, st: ScrollActivity): void {
+  if (st.timer !== null) window.clearTimeout(st.timer)
+  st.timer = window.setTimeout(() => {
+    st.timer = null
+    if (st.pointerDown) {
+      scheduleFlush(scroller, st)
+      return
+    }
+    const delta = st.pending
+    st.pending = 0
+    if (delta !== 0 && scroller.isConnected) {
+      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (reduced || typeof scroller.scrollTo !== 'function') scroller.scrollTop += delta
+      else scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
+    }
+    st.lastInput = 'other'
+  }, SCROLL_IDLE_MS)
+}
+
 let mountIO: IntersectionObserver | null = null
 let keepIO: IntersectionObserver | null = null
 let sharedRO: ResizeObserver | null = null
@@ -119,6 +225,19 @@ function roSupported(): boolean {
   return typeof ResizeObserver !== 'undefined'
 }
 
+/** 指针拖拽期间不改变挂载集：新卡一挂一卸就会改滚动条总长，滑块会跳。 */
+function setSlotMounted(el: Element, info: SlotInfo, mounted: boolean): void {
+  const scroller = el.closest<HTMLElement>('.momo-content')
+  const activity = scroller ? scrollActivity.get(scroller) : undefined
+  if (activity?.pointerDown) {
+    activity.deferred.set(el, mounted)
+    return
+  }
+  if (info.mounted === mounted) return
+  info.mounted = mounted
+  info.set(mounted)
+}
+
 /**
  * 挂 / 卸两个观察者（全库共享两个实例，D-09 同款思路：N 个槽位不许 N 个 IO）。
  * 回调只做「翻 mounted 标志 + 通知 React」，不读布局不 setState。
@@ -130,10 +249,7 @@ function ensureObservers(): void {
         for (const en of entries) {
           if (!en.isIntersecting) continue
           const info = slots.get(en.target)
-          if (info && !info.mounted) {
-            info.mounted = true
-            info.set(true)
-          }
+          if (info && !info.mounted) setSlotMounted(en.target, info, true)
         }
       },
       // rootMargin 必须带单位（'700px 0px'）：无单位的 '700 0px' 是非法 CSS，
@@ -148,10 +264,7 @@ function ensureObservers(): void {
           // 离开 2600px 大带才卸：滞回，见文件头 ①
           if (en.isIntersecting) continue
           const info = slots.get(en.target)
-          if (info && info.mounted) {
-            info.mounted = false
-            info.set(false)
-          }
+          if (info && info.mounted) setSlotMounted(en.target, info, false)
         }
       },
       { rootMargin: `${KEEP_MARGIN}px 0px` },
@@ -187,8 +300,19 @@ function ensureRO(): void {
       // `.momo-content` 在顶栏（约 64px + 1px 分隔线，列表 / 回收站档还多一条 44px
       // 筛选条）**之下**，视口 top 落在 [0, 约 65–109) 的槽位其实已被滚出容器，
       // 旧判据 `rect.top < 0` 跳过补偿 → 正文渲染完长高时把用户正在读的内容顶下去一截。
+      // 滚轮滚动必须当场补，延迟到停下会让可见内容先跳一下；只有滚动条 / 触摸
+      // 这类指针绝对定位手势才累计，避免把滑块从指针下拽走。
       if (scroller !== null && el.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
-        scroller.scrollTop += next - prev
+        const delta = next - prev
+        const st = ensureScrollActivity(scroller)
+        const pointerGesture =
+          (st.lastInput === 'scrollbar' || st.lastInput === 'touch') && Date.now() - st.lastAt < SCROLL_IDLE_MS
+        if (pointerGesture) {
+          st.pending += delta
+          scheduleFlush(scroller, st)
+        } else {
+          scroller.scrollTop += delta
+        }
       }
     }
   })
@@ -236,6 +360,9 @@ export function observeSlot(el: HTMLElement, info: SlotInfo): () => void {
     info.set(true)
     return () => slots.delete(el)
   }
+  // 先挂滚动活跃度监听：拖拽滚动条时 RO 的第一笔修正也要让路（见 ensureScrollActivity）
+  const scroller = el.closest<HTMLElement>('.momo-content')
+  if (scroller) ensureScrollActivity(scroller)
   ensureObservers()
   mountIO!.observe(el)
   keepIO!.observe(el)

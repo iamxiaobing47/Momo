@@ -4,7 +4,7 @@
 
 **Momo is a card-note plugin.**
 
-It manages file names, titles, storage and formats for you, leaving only the note itself: every note is kept with tags and places, and revisited through different views and review modes, so you can meet your past self again in whatever way feels most comfortable.
+It manages file names, titles, storage and formats for you, leaving only the note itself: every note is kept with tags, and revisited through different views and review modes, so you can meet your past self again in whatever way feels most comfortable.
 
 Its philosophy is just one sentence:
 
@@ -16,9 +16,9 @@ Momo has been doing the subtracting for you since day one:
 
 - **No more managing file names, titles, storage or formats.** Type a few words in the composer box,
   press Enter, and it is a note. What the file is called, where it lives, what it looks like — Momo handles it all.
-- **Mark notes with tags and places.** Small marks like `#tag` and "Beijing" are all the organizing there is.
+- **Mark notes with tags.** Small marks like `#tag` are all the organizing there is.
 - **Random review is a stroll with your past self.** Nothing scheduled — just a quiet afternoon when an old note drifts gently into view.
-- **A view for every way you like to read.** List, focus, globe, places — read however you please.
+- **A view for every way you like to read.** List, focus — read however you please.
 
 ## What it looks like
 
@@ -30,11 +30,9 @@ Momo has been doing the subtracting for you since day one:
 
   ![alt text](assets/image-2.png)
 
-- **Globe view**: the places you have recorded land on a slowly turning Earth — tap a point of light, and there are the words you wrote there.
 
   ![alt text](assets/image-3.png)
 
-- **Places view**: folded into a tree of continent → country → place — click a level to see it.
 
   ![alt text](assets/image-4.png)
 

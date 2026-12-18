@@ -103,6 +103,22 @@ export const panel = {
     },
   },
 
+  /** 命名筛选方案（筛选条保存入口 + 侧栏导航） */
+  savedFilters: {
+    title: '筛选方案',
+    save: '保存为方案',
+    saveAria: '将当前筛选保存为方案',
+    saveConfirm: '保存',
+    namePlaceholder: '方案名称',
+    rename: '重命名',
+    renameAria: (name: string): string => `重命名筛选方案：${name}`,
+    menuAria: (name: string): string => `筛选方案操作：${name}`,
+    applyAria: (name: string): string => `应用筛选方案：${name}`,
+    deleteConfirm: '删除方案',
+    deleteMessage: (name: string): string => `删除筛选方案「${name}」？这不会删除任何笔记。`,
+    maxed: '最多保存 50 个方案',
+  },
+
   /** 空态 / 加载态 */
   empty: {
     loading: '加载中…',

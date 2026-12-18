@@ -182,6 +182,26 @@
   --code-keyword: var(--momo-accent);
   --code-important: var(--momo-danger);
   --code-bracket-background: var(--momo-accent-soft);
+
+  /* 卡片标记色（2026-12-07：用户要求「给卡片换一个颜色，比如背景变成浅黄色，
+     提供五六个固定的颜色，方便标记一下卡片」）。六组色相五套主题共用——
+     底色 = 色相 22% 混进当前方案的卡片底色，深色主题里是一条暗色调，浅色主题里
+     是浅黄 / 浅绿那一档；文字仍用各方案自己的墨阶，对比度不另造一套。
+     `-strong` 给颜色菜单的色块用（需要一眼分清六种颜色）；卡片本体只消费前者。
+     这些令牌挂在共享宿主块上，随主题自动跟随；不要改写进 themes/*.css
+     （十套主题各抄 12 个值没有收益）。 */
+  --momo-mark-yellow-strong: #e7c548;
+  --momo-mark-orange-strong: #e6923f;
+  --momo-mark-red-strong: #dd5f62;
+  --momo-mark-green-strong: #57ad7a;
+  --momo-mark-blue-strong: #4f96d8;
+  --momo-mark-purple-strong: #9a7ad1;
+  --momo-mark-yellow: color-mix(in srgb, var(--momo-mark-yellow-strong) 22%, var(--momo-card));
+  --momo-mark-orange: color-mix(in srgb, var(--momo-mark-orange-strong) 22%, var(--momo-card));
+  --momo-mark-red: color-mix(in srgb, var(--momo-mark-red-strong) 22%, var(--momo-card));
+  --momo-mark-green: color-mix(in srgb, var(--momo-mark-green-strong) 22%, var(--momo-card));
+  --momo-mark-blue: color-mix(in srgb, var(--momo-mark-blue-strong) 22%, var(--momo-card));
+  --momo-mark-purple: color-mix(in srgb, var(--momo-mark-purple-strong) 22%, var(--momo-card));
 }
 
 /* 默认侧栏停靠左侧（prefs.sidebarSide，v0.4.6）：DOM 顺序不变、整行反转，

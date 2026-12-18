@@ -128,6 +128,9 @@ export class MomoView extends ReactItemView {
       // 多选标签组合方式（2026-10-12）：与 tagSort 同批补进回灌列表——漏了它，
       // 用户切到「交集」后重开面板会被 store 初值（并集）盖掉（tagSort 当初踩过）。
       tagMatchMode: service.data.prefs.tagMatchMode,
+      // 命名筛选方案是用户数据：不回灌会让重开后面板里的方案消失，之后任一偏好
+      // 落盘还会把用户的清单静默覆盖成空数组。
+      savedFilters: service.data.prefs.savedFilters,
       pinned: service.data.prefs.pinned,
       pinnedNotes: service.data.prefs.pinnedNotes,
       reviewSeen: service.data.prefs.reviewSeen,
@@ -139,7 +142,6 @@ export class MomoView extends ReactItemView {
       sections: service.data.prefs.sections,
       statsSections: service.data.prefs.statsSections,
       reviewCount: service.data.prefs.reviewCount,
-      heatmapMonths: service.data.prefs.heatmapMonths,
       statsRange: service.data.prefs.statsRange,
       statsCustomFrom: service.data.prefs.statsCustomFrom,
       statsCustomTo: service.data.prefs.statsCustomTo,
@@ -153,8 +155,6 @@ export class MomoView extends ReactItemView {
       brandIcon: service.data.prefs.brandIcon,
       brandName: service.data.prefs.brandName,
       tagPosition: service.data.prefs.tagPosition,
-      // 地点标签位置（2026-10-01 从 tagPosition 拆出）：漏灌会重开后地点标签回默认 meta
-      locPosition: service.data.prefs.locPosition,
       // UI 微调三档 / 卡片时间粒度 / 字数开关 / 左上角自定义图标（v0.9.1）：
       // 漏网之鱼——只在设置被改动时经 setPref 同步进 store，重启后回默认值，
       // 用户会以为「自己的设置丢了」。正文字号 / 圆角 v0.9.12 起是连续 px
@@ -169,24 +169,13 @@ export class MomoView extends ReactItemView {
       showCardCopy: service.data.prefs.showCardCopy,
       showCardTag: service.data.prefs.showCardTag,
       showCardDelete: service.data.prefs.showCardDelete,
+      showCardShare: service.data.prefs.showCardShare,
+      showCardColor: service.data.prefs.showCardColor,
+      shareContent: service.data.prefs.shareContent,
       warmRatio: service.data.prefs.warmRatio,
       lang: service.data.prefs.lang,
       brandIconImage: service.data.prefs.brandIconImage,
       brandIconImages: service.data.prefs.brandIconImages,
-      // 用户手填的地点坐标（F7，v0.9.25）：漏了这一步的症状同 densityViews——
-      // 重开后手填坐标回空，星球上「家」这类自定义地点像丢了一样
-      locCoords: service.data.prefs.locCoords,
-      // 用户手填的地点大洲 / 国家与层级档位（v0.9.30）：同一个理由——
-      // 漏了它们，重开后「外婆家」的归属与用户选的显示档一起回默认
-      locRegions: service.data.prefs.locRegions,
-      locLevel: service.data.prefs.locLevel,
-      // 侧栏地点树展开方式（v0.9.30）：七步工序漏了「启动回灌」这一公里——
-      // 不回灌会让重开面板后 store 回默认 'all'，此后任一偏好落盘还会把它
-      // 静默覆盖成默认值，用户的 fold 永久丢失（BUG-50）。
-      locTreeExpand: service.data.prefs.locTreeExpand,
-      // 星球地球外观（2026-10-05）：同一个理由——不回灌会让重开面板后切到星球视图
-      // 看到的还是夜地球，此后任一偏好落盘又会把用户选的日地球静默覆盖回默认。
-      globeEarth: service.data.prefs.globeEarth,
       // 语义图标覆写表（v0.9.36）：同一个理由——不回灌会让重开后面板里的
       // 图标全部回 Momo 原形，此后任一偏好落盘还会把用户的覆写静默覆盖掉
       icons: service.data.prefs.icons,

@@ -65,66 +65,6 @@ export interface TagLifecycle {
   top3Share: number
 }
 
-/** 一个地名与该地名的条数（排行 / 洲际覆盖 / 地点生命周期共用） */
-export interface LocRank {
-  /** 地名（读侧归一后的原样写法） */
-  location: string
-  /** 含该地名的 Momo 数（按条目去重：一条带 3 个地点只在各自地名下计 1） */
-  count: number
-}
-
-/** 冷掉的地点：在 LocRank 上补「距最后一次出现的天数」 */
-export interface ColdLocRank extends LocRank {
-  /** 距最后一次出现的整数天数（≥ STATS_COLD_DAYS） */
-  days: number
-}
-
-/**
- * 地点统计（v0.9.33 新维度）：与标签体系同形的**范围**口径投影——规模 / 分布 /
- * 排行 / 洲际覆盖，随统计页顶栏范围切换（数数卡的纪律，见 compute.ts）。
- * `locations` 读侧已归一（momo/locations.ts），这里只计数与归属折算。
- */
-export interface LocStats {
-  /** 范围内去重后的地名数 */
-  locCount: number
-  /** 范围内去重后的国家数（经归属字典折算；查不到归属的地名不计入——不造「未知」占位） */
-  countryCount: number
-  /** 范围内去重后的大洲数（同上） */
-  continentCount: number
-  /** 范围内一条地点都没有的 Momo 数 */
-  noLocCount: number
-  /** 无地点占比（0–1） */
-  noLocRatio: number
-  /** 范围内平均每条地点数（一位小数） */
-  avgLocsPerEntry: number
-  /** Top N 地名（范围内，按条数降序、同数按地名排）：可下钻（回全部笔记 + 地点筛选） */
-  topLocs: LocRank[]
-  /** 各大洲的条目数（范围内，按条数降序、同数按洲名排）：按条目去重，查不到归属的地名不进这张表 */
-  continentCoverage: LocRank[]
-  /** 地点数分布（范围内）：下标 0–3 = 每条 0 / 1 / 2 / 3+ 个地点 */
-  locCountBuckets: number[]
-}
-
-/**
- * 地点生命周期（**全库**口径，与 TagLifecycle 同纪律：首末次出现 / 绝对总量不受
- * range 影响）。新开 / 冷掉与标签共用同一批窗口常量（STATS_NEW_TAG_DAYS /
- * STATS_COLD_DAYS）——「30 天内第一次去」「90 天没再去」对两个维度是同一把尺子。
- */
-export interface LocLifecycle {
-  /** 近 STATS_NEW_TAG_DAYS 天**首次出现**的地点（按条数倒序，Top N） */
-  newLocs: LocRank[]
-  /** ≥ STATS_COLD_DAYS 天没有新条目、且条数 ≥ 2 的地点（按条数倒序，Top N） */
-  coldLocs: ColdLocRank[]
-  /** 最近去过的地方：按**最后一次出现**倒序（同数按条数、再按地名），Top N */
-  recentLocs: LocRank[]
-  /** 只出现过 1 次的地点数（一次性地点） */
-  singleVisitCount: number
-  /** 全库地名总数（一次性占比的分母） */
-  singleVisitTotal: number
-  /** Top 3 地名的条目合计 ÷ 全部地点打点次数（0–1） */
-  top3Share: number
-}
-
 /**
  * 下一个里程碑：目标值 + 还差多少 + 后续档位梯子（v0.6.5 用户要求「多加一些里程碑」：
  * 档位表加密 + 卡片上同时看到接下来的几档，不然只有「下一个」看得见，加再多档位
@@ -231,14 +171,6 @@ export interface MomoStats {
   untaggedCount: number
   /** 无标签占比（0–1） */
   untaggedRatio: number
-  /**
-   * 地点统计（v0.9.33，**范围**口径）：规模 / 分布 / 排行 / 洲际覆盖。
-   * 与标签体系三层同形——tags 的规模是 tagCount / avgTagsPerEntry，分布是
-   * tagCountBuckets，生命是 lifecycle；地点维度照此各就各位。
-   */
-  loc: LocStats
-  /** 地点生命周期（**全库**口径，与 lifecycle 并列的全史概念） */
-  locLifecycle: LocLifecycle
 
   // ---- v0.4.17 扩展维度 ----
   /**

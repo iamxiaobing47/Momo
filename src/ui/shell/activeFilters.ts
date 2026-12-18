@@ -1,6 +1,5 @@
 import type { TagNode } from '../../momo/tags'
 import { copy } from '../../momo/i18n'
-import { locKeyLabel } from '../../momo/locations'
 import { hourChipLabel, rangeChipLabel, weekdayChipLabel } from './chipLabels'
 import type { ReviewedFilter } from '../store/types'
 
@@ -23,7 +22,7 @@ const reviewedChipLabel = (f: ReviewedFilter): string => {
 }
 
 // 筛选条「活跃筛选条件」的组装（自 FilterBar.tsx 拆出的纯函数）：
-// 九个筛选字段 + 标签显示名 → 一排可移除胶囊的 id / label / remove。
+// 八个筛选字段 + 标签显示名 → 一排可移除胶囊的 id / label / remove。
 // `search` 刻意不出胶囊（敲字不该在筛选条上刷一条，App 原实现同口径）。
 //
 // 为什么值得单独一个文件：FilterBar 本身只该管渲染（订阅哪些字段、怎么摆按钮），
@@ -40,14 +39,12 @@ export interface ActiveFilter {
   remove: () => void
 }
 
-/** `collectActiveFilters` 的入参：九个筛选字段 + 标签显示名映射 + 五个移除动作 */
+/** `collectActiveFilters` 的入参：八个筛选字段 + 标签显示名映射 + 四个移除动作 */
 export interface CollectActiveFiltersInput {
   /** 热力图选中的日期集（多选，逐日一枚胶囊） */
   filterDates: readonly string[]
   /** 标签筛选的身份键（每键一枚胶囊，显示名走 tagByKey） */
   filterTags: readonly string[]
-  /** 地点筛选的层级节点键（每键一枚胶囊，文案 = 路径，见 locKeyLabel） */
-  filterLocations: readonly string[]
   /** 只看无标签 */
   untaggedOnly: boolean
   /** 按小时（0–23） */
@@ -64,7 +61,6 @@ export interface CollectActiveFiltersInput {
   tagByKey: ReadonlyMap<string, TagNode>
   toggleFilterDate: (day: string) => void
   toggleTag: (key: string) => void
-  toggleLocation: (key: string) => void
   setUntaggedOnly: (value: boolean) => void
   clearDrill: (dim: 'hours' | 'weekdays' | 'length' | 'tagCount' | 'reviewed') => void
 }
@@ -72,15 +68,12 @@ export interface CollectActiveFiltersInput {
 /**
  * 活跃筛选条件（渲染成可移除的胶囊；v0.5.2 起不带色点 —— 点不携带任何信息
  * （全部同色），只是选中态上的一块视觉噪音）。v0.7.0 起统计页下钻的新维度
- * （小时 / 星期 / 字数 / 标签个数 / 回顾）也各出一枚胶囊；2026-10-01 起地点筛选
- * 也从这里出——地点降级成筛选维度之后它必须像标签一样**看得见、点得掉**，
- * 否则就是「筛了地点，界面上一句话都不说」。
+ * （小时 / 星期 / 字数 / 标签个数 / 回顾）也各出一枚胶囊。
  */
 export function collectActiveFilters(input: CollectActiveFiltersInput): ActiveFilter[] {
   const {
     filterDates,
     filterTags,
-    filterLocations,
     untaggedOnly,
     filterHours,
     filterWeekdays,
@@ -90,7 +83,6 @@ export function collectActiveFilters(input: CollectActiveFiltersInput): ActiveFi
     tagByKey,
     toggleFilterDate,
     toggleTag,
-    toggleLocation,
     setUntaggedOnly,
     clearDrill,
   } = input
@@ -106,12 +98,7 @@ export function collectActiveFilters(input: CollectActiveFiltersInput): ActiveFi
       remove: () => toggleTag(k),
     })
   }
-  // 地点胶囊紧跟标签之后（两个「内容维度」并排，与侧栏两棵树的位置同序）。
-  // 文案 = 节点键折成的路径（`亚洲 · 中国 · 北京`）——与树行 / pill 同一个读法；
-  // 节点键本身是给比对用的（分隔符是控制字符），不能直接上屏。
-  for (const k of filterLocations) {
-    out.push({ id: `l:${k}`, label: locKeyLabel(k), remove: () => toggleLocation(k) })
-  }
+  // 地点胶囊紧随标签之后的位置已随地点功能移除
   if (untaggedOnly) out.push({ id: 'untagged', label: copy.panel.chip.untagged, remove: () => setUntaggedOnly(false) })
   if (filterHours.length > 0) {
     out.push({

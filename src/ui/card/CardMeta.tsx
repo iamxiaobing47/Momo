@@ -1,11 +1,10 @@
 import { memo, useCallback } from 'react'
 import { useUi } from '../store'
 import type { MainMode } from '../store'
-import type { LocationPosition, TagPosition } from '../../momo/types'
+import type { TagPosition } from '../../momo/types'
 import { copy } from '../../momo/i18n'
 import { CheckCircle, Spacer, PinMark } from '../kit'
 import { Icon } from '../shared/icons'
-import { LocationPills } from '../locations/locPills'
 import { CardTags } from './CardTags'
 import { CardActions, type CardActionsProps } from './CardActions'
 
@@ -21,8 +20,8 @@ export interface CardMetaProps extends CardActionsProps {
   /** 是否置顶：置顶图钉常显（网格这类没有「置顶」组可依附的密度全靠它表示状态） */
   isPinned: boolean
   /**
-   * 当前模式（v0.9.26 起透传）：trash 模式下操作行换成「恢复 / 彻底删除」、
-   * 地点 pill 收起（见 Card.tsx 的两处）。只透传，本组件不据此改别的东西。
+   * 当前模式（v0.9.26 起透传）：trash 模式下操作行换成「恢复 / 彻底删除」。
+   * 只透传，本组件不据此改别的东西。
    */
   mode: MainMode
   /**
@@ -48,15 +47,8 @@ export interface CardMetaProps extends CardActionsProps {
   tagPosition: TagPosition
   tags: readonly string[]
   /**
-   * 地点标签挂点（2026-10-01 从 tagPosition 拆出）：meta 行右侧（默认）或卡片
-   * 底部一行（底部那份由 Card.tsx 直接渲染）。与 tagPosition 互不影响。
-   */
-  locPosition: LocationPosition
-  /** 本篇的地点清单（frontmatter locations）：喂 meta 行的地点 pill */
-  locations: readonly string[]
-  /**
-   * 筛选锁着（回顾档，BUG-123b）：meta 行右侧的地点 pill 与 #标签都退回纯展示。
-   * 底部那两份由 Card.tsx 直接渲染，同一个开关也从那里透传下去。
+   * 筛选锁着（回顾档，BUG-123b）：meta 行右侧的 #标签退回纯展示。
+   * 底部那份由 Card.tsx 直接渲染，同一个开关也从那里透传下去。
    */
   filtersLocked?: boolean
   /**
@@ -77,8 +69,6 @@ export const CardMeta = memo(function CardMeta({
   charCount,
   tagPosition,
   tags,
-  locPosition,
-  locations,
   filtersLocked = false,
   mode,
   path,
@@ -88,6 +78,11 @@ export const CardMeta = memo(function CardMeta({
   showCardCopy,
   showCardTag,
   showCardDelete,
+  showCardShare,
+  showCardColor,
+  cardColor,
+  shareOpen,
+  onShare,
   caps,
 }: CardMetaProps): React.JSX.Element {
   const selectMode = useUi((s) => s.selectMode)
@@ -95,18 +90,11 @@ export const CardMeta = memo(function CardMeta({
   // 「编辑标签」开弹层是 store 动作（selection.ts）：单卡这一路走 toggle（勾选式增删），
   // 在这里收窄成 CardActionsProps 的 (paths, at?) => void 形状（useCallback 保引用稳定，
   // CardActions 是 memo，别每次渲染都换新回调）。`at` = 那颗按钮相对 `.momo-app`
-  // 的落点（注册表在 click 里量好）——单卡弹层据此开在按钮旁边，与「设地点」同一路数。
+  // 的落点（注册表在 click 里量好）——单卡弹层据此开在按钮旁边。
   const openTagPicker = useUi((s) => s.openTagPicker)
   const onTag = useCallback(
     (paths: string[], at?: { x: number; y: number }) => openTagPicker(paths, 'toggle', at),
     [openTagPicker],
-  )
-  // 「设地点」开单卡编辑弹层（store 的 location slice）：落点由 CardActions 按
-  // mappin 按钮相对 .momo-app 算好后传进来（DOM 测量留在按钮那一侧）
-  const openLocEditor = useUi((s) => s.openLocEditor)
-  const onLoc = useCallback(
-    (p: string, x: number, y: number) => openLocEditor(p, x, y),
-    [openLocEditor],
   )
   return (
     <div className="momo-card-meta">
@@ -139,11 +127,6 @@ export const CardMeta = memo(function CardMeta({
         </>
       )}
       <Spacer />
-      {/* 地点标签（F6 pill 升级形态，2026-10-01）：位置由 locPosition 决定——
-          meta 行时放这里、标签之前；bottom 那份由 Card.tsx 渲染。点一颗即筛那个地点 */}
-      {locPosition === 'meta' && (
-        <LocationPills locations={locations} selectMode={selectMode} locked={filtersLocked} />
-      )}
       {/* 标签在 meta 行右侧（v0.7.3 起，v0.7.4 做成可配）：meta 行与卡片底部两种
           排布共用同一份 pill 与点击行为，只换挂点 */}
       {tagPosition === 'meta' && (
@@ -160,8 +143,12 @@ export const CardMeta = memo(function CardMeta({
           showCardCopy={showCardCopy}
           showCardTag={showCardTag}
           showCardDelete={showCardDelete}
+          showCardShare={showCardShare}
+          showCardColor={showCardColor}
+          cardColor={cardColor}
+          shareOpen={shareOpen}
+          onShare={onShare}
           mode={mode}
-          onLoc={onLoc}
           onTag={onTag}
           caps={caps}
         />

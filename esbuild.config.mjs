@@ -5,7 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { buildCss } from './scripts/build-css.mjs'
-import { ARTIFACTS, STALE_ARTIFACTS, GLOBE_TEXTURES, GLOBE_EARTH_IDS, GLOBE_CUBE_FACES, globeTextureProblems, globeAssetRevOf, vaultPluginDirs, FONT_PACK_ASSETS } from './scripts/vault-targets.mjs'
+import { ARTIFACTS, STALE_ARTIFACTS, vaultPluginDirs, FONT_PACK_ASSETS } from './scripts/vault-targets.mjs'
 import { neutralizeScriptElements, scriptElementProblems } from './scripts/react-dom-script-guard.mjs'
 
 const production = process.argv[2] === 'production'
@@ -13,9 +13,6 @@ const production = process.argv[2] === 'production'
 // 本文件所在目录 = 插件工程根。所有相对路径都以它为基准，不取决于 CWD
 // （此前用 '../.obsidian/...' 相对 CWD 解析，实际指向 .code/.obsidian，部署被静默跳过）
 const projectDir = path.dirname(fileURLToPath(import.meta.url))
-
-/** 插件版本（manifest.json）：部署时写进星球资源包的记账文件（见下方 deployPlugin） */
-const pluginVersion = JSON.parse(fs.readFileSync(path.join(projectDir, 'manifest.json'), 'utf8')).version
 
 // bundle 不 import 任何 CSS：
 // 样式全部手写（styles.css 由 build-css 那条链产出），插件侧只有 React + Zustand。
@@ -32,48 +29,6 @@ const pluginVersion = JSON.parse(fs.readFileSync(path.join(projectDir, 'manifest
 // Obsidian 只认一个 styles.css，用户眼里就是「改了没生效」。放在这里，两条链自动同源，
 // 不需要谁记得先跑 build:css；门禁不过会直接 exit，不会带着坏 CSS 往下部署。
 buildCss()
-
-// 星球贴图（v0.9.32）：它是独立部署产物（不再内联进 main.js——那 1.95MB
-// base64 把 bundle 抬到 2.7MB，插件 onload 的 parse+eval 实测 ~50ms 里它占
-// 大头）。同字体：缺失 / 不是 PNG 都在构建时 exit 1，别等运行时「球不见了」。
-const textureIssues = globeTextureProblems()
-if (textureIssues.length > 0) {
-  for (const p of textureIssues) console.error(`[deploy] 贴图校验失败 ${p}`)
-  process.exit(1)
-}
-
-// 星球三维渲染库（three.js 档，2026-10-04 起曾是**第二构建产物** globe3d.js）：
-// 2026-10-13（BUG-219）整体退役——Obsidian 提交评审把「运行期 createElement('script')」
-// 列为 Error（代码混淆：分不清「注入自己的本地产物」与「注入远端任意代码」），用户裁决
-// **把 three 打进 main.js**。现在 src/ui/globe/globe3dStage.ts 是普通静态模块，
-// main.ts → GlobeStage → 它这条 import 链让 esbuild 把 three 一起 bundle 进 main.js；
-// 这里不再有第二次 build，也没有 globe3dProblems() 这道产物闸（产物就是 main.js 自己）。
-//
-// 代价（本单唯一被牺牲的东西）：main.js 体积 / onload parse+eval 抬一截，实测数字见
-// docs/tasks/bug/fixing 的 BUG-219「落地记录」。
-
-// ---- 运行时资源的内容指纹（2026-10-05；2026-10-13 收成只算贴图）------------------
-//
-// **为什么需要**：两套 cube 贴图（12 张）是**固定文件名**的独立部署物，运行期由 caps
-// 读字节包 `blob:` URL 装载。指纹值（`momo:globe-asset-rev=<hash>`）编进 main.js 的
-// banner，verify-deploy 靠它判「main.js 与磁盘上的产物是不是同一次构建」：改了贴图却
-// 没重新构建 main.js，banner 里的哈希与磁盘重算的结果就对不上。
-//
-// 现场原貌（2026-10-05 踩实，那一版指纹还管着 globe3d.js 的 `<script>` URL）：球有贴图
-// （上一轮的修复在缓存里）、拖拽不转（这一轮的不在）、光点动得欢（光点在 main.js 里）
-// ——代码逐行读过、探针实测过、部署产物逐字节校验过，三处都「对」，用户仍看到旧行为。
-//
-// 2026-10-13（BUG-219）：globe3d.js 退役、贴图改走 blob: URL，运行期已经没有 URL 需要
-// 加版本 → `define.__GLOBE_ASSET_REV__` 与 ui/globe/globeAssetRev.ts 一起撤掉，**banner
-// 保留**（它是 verify-deploy 判「同一次构建」的唯一依据，且是我们自己写的稳定标记，
-// 不依赖 esbuild 对 define 字面量的输出形态）。
-//
-// 指纹取**两套**贴图六面（共 12 面）的 sha256 合并哈希：任一贴图变了指纹就变。
-// **算法在 scripts/vault-targets.mjs 的 globeAssetRevOf 里**（与 verify-deploy 共用
-// 同一份实现）——自检和被自检的东西各算一遍的话，自检本身就成了新的不一致来源。
-const assetRev = globeAssetRevOf(projectDir)
-console.log(`[build] 运行时资源指纹 globe-asset-rev = ${assetRev}`)
-
 
 // ---- react-dom 的运行期 <script>（2026-10-13 / BUG-233）----------------------------
 //
@@ -158,34 +113,6 @@ const deployPlugin = {
           const stale = path.join(dest, name)
           if (fs.existsSync(stale)) fs.rmSync(stale)
         }
-        // 星球贴图（v0.9.32 / 2026-10-04 起 cube 六面 / 2026-10-05 起**两套**：
-        // 夜地球 + 日地球，按 prefs.globeEarth 在运行期挑一档装载）：逐套逐面同一口径
-        // 校验。它不在 ARTIFACTS 里是因为源在 src/ 下（不是工程根），单独映射一次。
-        // 两套都部署——运行期只装载当前那一档，但设置页允许随时切，缺一套就是
-        // 「切过去球没了」。
-        // 旧单张 tex-earth-night.png 若还在目标目录里，删掉（换 cube 后不再产出）。
-        const staleTex = path.join(dest, 'tex-earth-night.png')
-        if (fs.existsSync(staleTex)) fs.rmSync(staleTex)
-        for (const setId of GLOBE_EARTH_IDS) {
-          const set = GLOBE_TEXTURES[setId]
-          for (const face of GLOBE_CUBE_FACES) {
-            const texSrc = path.join(projectDir, set.srcOf(face))
-            const texName = set.nameOf(face)
-            if (!fs.existsSync(texSrc)) {
-              problems.push(`${dest} 缺贴图源 ${set.srcOf(face)}`)
-            } else {
-              const texDst = path.join(dest, texName)
-              fs.copyFileSync(texSrc, texDst)
-              if (!sameFile(texSrc, texDst)) problems.push(`${dest}\\${texName} 与源不一致`)
-            }
-          }
-        }
-        // 星球资源包的**记账文件**（v1.0.0）：本地构建把 12 张贴图直接铺进插件目录，
-        // 等价于「已下载」——补上同一份记账，设置页才显示「已安装」而不是催用户去下载
-        // （商店用户那条路才是真的联网下载，见 service.downloadGlobePack）。
-        // 文件名与 src/momo/globe/pack.ts 的 GLOBE_PACK_MANIFEST_FILE 是同一个字面量
-        // （那是 .ts，本文件是构建期跑的 .mjs，import 不了）；globe-pack.test.mts 钉住两处一致。
-        fs.writeFileSync(path.join(dest, 'globe-pack.json'), JSON.stringify({ version: pluginVersion }))
         // 开源字体包（2026-10-13，按需下载复活）：本地构建把 fonts/ 铺进插件目录的
         // fonts/ 子目录——与运行期下载的落盘布局一致（service.fontPackStatus 按文件
         // 齐不齐判「装没装」），于是设置页的字体格直接是「已下载」可用态。fonts/
@@ -262,15 +189,6 @@ const context = await esbuild.context({
   pure: ['console.debug'],  jsx: 'automatic',
   conditions: ['style', 'browser', 'default'],
   loader: { '.png': 'dataurl', '.svg': 'dataurl' },
-  // 指纹以 banner 形式落在 main.js 最前面：verify-deploy 靠它回读「这次构建认为的
-  // 指纹」，再跟磁盘上 12 张贴图实际重算的结果比对（见上面 assetRev 那段）。
-  // 曾经还有 `define: { __GLOBE_ASSET_REV__ }` 编给运行期用（给 <script> / <img> 的
-  // URL 加 `?v=`）；2026-10-13（BUG-219）之后运行期没有任何 URL 需要版本号，define
-  // 与 ui/globe/globeAssetRev.ts 一起撤掉，banner 留下。
-  // 为什么要 banner 而不是在 minify 后的 main.js 里搜那段十六进制：define 的产物是裸
-  // 字符串字面量，minify 后形态由 esbuild 决定，拿正则去捞字面量等于把构建器输出细节
-  // 钉进门禁；banner 是自己写的稳定标记。
-  banner: { js: `/* momo:globe-asset-rev=${assetRev} */` },
   plugins: [reactDomScriptNeutralizer, deployPlugin],
 })
 

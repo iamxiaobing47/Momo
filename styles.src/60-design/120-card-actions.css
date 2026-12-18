@@ -18,7 +18,7 @@
 }
 
 /* ---- 卡片右键菜单（置顶入口；菜单型浮层，0.9.0 起并入浮层骨架）----
-   菜单型浮层豁免头部，用最小容器（内缩 6px），规格与其他浮层共用。
+   菜单型浮层豁免头部，用最小容器，规格与其他浮层共用。
    它是全屏定位元素（层级 --momo-z-menu），**不能**和批量弹层共用遮罩类
    .momo-pop-mask——旧的 .momo-menu-overlay 同时当遮罩（38）与它的全屏
    容器（1200），两个 z-index 并存就是设计稿说的「错层」。关闭由
@@ -35,6 +35,41 @@
   background: var(--momo-card);
   box-shadow: var(--momo-shadow-float);
   font-family: var(--momo-sans);
+}
+
+/* 卡片右键菜单的紧凑档（2026-12-07 视觉收紧）。
+   菜单已有「操作 / 颜色 / 删除」三组内容，沿用骨架的 160px 起宽会把六格颜色挤成
+   两行。这里定宽 220px：操作项保持 32px 易点高度，六格颜色一行铺开；分组线与
+   危险色只作用于这一档，排序 / 筛选菜单仍走原来的骨架。
+   ⚠️ 改这里的度量同步改 CardContextMenu 的 MENU_W / MENU_H（落点夹取用的估值）。 */
+.momo-pop-menu.momo-card-menu {
+  min-width: 0;
+  width: 220px;
+  max-width: calc(100% - 16px);
+  padding: 6px;
+  /* 小窗口下可滚动，不被视口截掉（落点由 CardContextMenu 按实测尺寸钳位）。 */
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+}
+
+.momo-pop-menu.momo-card-menu .momo-pop-menu-item {
+  height: 32px;
+  justify-content: flex-start;
+  gap: 10px;
+  color: var(--momo-ink-2);
+  text-align: left;
+}
+
+.momo-card-menu .momo-pop-menu-item > span {
+  flex: 1;
+  text-align: left;
+}
+
+.momo-card-menu-sep {
+  height: 1px;
+  margin: 5px 6px;
+  border: 0;
+  background: var(--momo-line-soft);
 }
 
 .momo-app .momo-pop-menu-item {
@@ -64,4 +99,149 @@
 .momo-app .momo-pop-menu-item-on:hover {
   color: var(--momo-accent);
 }
+
+.momo-card-menu .momo-pop-menu-item-on {
+  background: var(--momo-accent-soft);
+}
+
+.momo-card-menu .momo-pop-menu-item:focus-visible {
+  outline: none;
+  background: var(--momo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--momo-accent-line);
+  color: var(--momo-accent);
+}
+
+.momo-card-menu .momo-pop-menu-item-danger {
+  color: var(--momo-danger);
+}
+
+.momo-card-menu .momo-pop-menu-item-danger:hover,
+.momo-card-menu .momo-pop-menu-item-danger:focus-visible {
+  background: color-mix(in srgb, var(--momo-danger) 10%, transparent);
+  box-shadow: none;
+  color: var(--momo-danger);
+}
+
+/* ---- 卡片标记色菜单（2026-12-07）----
+   六格色块 + 一行「无颜色」。色块用 `-strong` 令牌（一眼分清六色），卡片本体
+   用 22% 混进卡片底色的 `--momo-mark-*`（见 00-tokens.css）。选中态用外扩描边，
+   不挂勾——六种底色深浅不一，同一枚 ink 色勾不可能同时清楚。
+   操作行调色板与右键菜单共用这一套圆形色块，宽度按六格一排 + 8px 间距定为 220px。 */
+.momo-pop-menu.momo-card-colormenu {
+  width: 220px;
+  padding: 10px;
+}
+
+.momo-card-colormenu-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.momo-app .momo-card-swatch {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--momo-r-pill);
+  box-shadow: inset 0 0 0 1px var(--momo-ink-6);
+  cursor: pointer;
+  transition: box-shadow 120ms ease;
+}
+
+.momo-app .momo-card-swatch:hover {
+  box-shadow: inset 0 0 0 2px var(--momo-card), 0 0 0 1px var(--momo-ink-6);
+}
+
+.momo-app .momo-card-swatch.is-on {
+  outline: 2px solid var(--momo-ink);
+  outline-offset: 2px;
+}
+
+.momo-app .momo-card-swatch:focus-visible {
+  outline: 2px solid var(--momo-accent);
+  outline-offset: 2px;
+}
+
+.momo-app .momo-card-swatch-yellow { background: var(--momo-mark-yellow-strong); }
+.momo-app .momo-card-swatch-orange { background: var(--momo-mark-orange-strong); }
+.momo-app .momo-card-swatch-red { background: var(--momo-mark-red-strong); }
+.momo-app .momo-card-swatch-green { background: var(--momo-mark-green-strong); }
+.momo-app .momo-card-swatch-blue { background: var(--momo-mark-blue-strong); }
+.momo-app .momo-card-swatch-purple { background: var(--momo-mark-purple-strong); }
+
+.momo-pop-menu.momo-card-colormenu .momo-card-colormenu-none {
+  justify-content: flex-start;
+  height: 28px;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 0 6px;
+  font-size: var(--momo-fs-2);
+  color: var(--momo-ink-3);
+}
+
+.momo-pop-menu.momo-card-colormenu .momo-card-colormenu-none:hover,
+.momo-pop-menu.momo-card-colormenu .momo-card-colormenu-none:focus-visible,
+.momo-pop-menu.momo-card-colormenu .momo-card-colormenu-none[aria-checked="true"] {
+  background: var(--momo-accent-soft);
+  box-shadow: none;
+  color: var(--momo-accent);
+}
+
+/* 右键菜单里的颜色区（2026-12-07）：标题右侧放「无颜色」，六格色块横向一排。
+   圆形色块比大色板更像「标记」而不是「填色」，选中态用外扩描边，不挂勾——
+   六种底色深浅不一，同一枚勾色不可能同时清楚。 */
+.momo-card-menu-colorhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px 0;
+}
+
+.momo-card-menu-colors .momo-pop-seclabel {
+  padding: 0;
+  text-align: left;
+}
+
+.momo-card-menu-colorhead .momo-card-colormenu-none {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: auto;
+  height: 24px;
+  flex: none;
+  gap: 4px;
+  margin: 0;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--momo-r-2);
+  background: transparent;
+  font: inherit;
+  font-size: var(--momo-fs-1);
+  color: var(--momo-ink-3);
+  text-align: left;
+  cursor: pointer;
+}
+
+.momo-card-menu-colorhead .momo-card-colormenu-none:hover,
+.momo-card-menu-colorhead .momo-card-colormenu-none:focus-visible,
+.momo-card-menu-colorhead .momo-card-colormenu-none[aria-checked="true"] {
+  background: var(--momo-accent-soft);
+  color: var(--momo-accent);
+}
+
+.momo-card-menu-colors .momo-card-colormenu-grid {
+  margin: 2px 4px 0;
+}
+
+/* 当前已标记时，操作行的调色盘图标染上该色（淡色块在按钮上不够显眼，
+   用 strong 令牌只染 14px 的描边图标）。 */
+.momo-app .momo-card-act-color-yellow.is-on { color: var(--momo-mark-yellow-strong); }
+.momo-app .momo-card-act-color-orange.is-on { color: var(--momo-mark-orange-strong); }
+.momo-app .momo-card-act-color-red.is-on { color: var(--momo-mark-red-strong); }
+.momo-app .momo-card-act-color-green.is-on { color: var(--momo-mark-green-strong); }
+.momo-app .momo-card-act-color-blue.is-on { color: var(--momo-mark-blue-strong); }
+.momo-app .momo-card-act-color-purple.is-on { color: var(--momo-mark-purple-strong); }
 

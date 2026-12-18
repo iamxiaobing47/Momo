@@ -1,20 +1,19 @@
 import type {
-  AddLocationsResult,
   AddTagsResult,
   BrandIcon,
+  CardColor,
+  CardShareContent,
   CardStamp,
+  CardShareTheme,
   ColorScheme,
   MomoEntry,
   Density,
   DensityViewPref,
   FontPackId,
-  GlobeEarth,
   LangPref,
-  LocLevel,
-  LocTreeExpand,
-  LocationPosition,
-  RemoveLocationsResult,
   RemoveTagsResult,
+  ReviewedFilter,
+  SavedFilter,
   SidebarSections,
   SortMode,
   StatsRange,
@@ -30,14 +29,9 @@ import type { PremiumFeature } from '../../momo/core'
 import type { Entitlements } from '../../momo/account/entitlement'
 import type { ReviewMode } from '../../momo/review'
 import type { TagFilterState } from '../../momo/tags'
-import type { LatLon } from '../../momo/locations'
-import type { LocRegion } from '../../momo/locations'
-import type { LocTreeLevel, LocTreeLevels } from '../../momo/locations'
 import type { IconOverrides } from '../../momo/icons'
-import type { GlobePackFailure } from '../../momo/globe/pack'
 import type { FontPackFailure } from '../../momo/fonts/pack'
 import type { FontFaceSpec } from '../../momo/fonts/pack'
-import type { LocPickerMode } from '../locations/picker/rows'
 import type { TagPickerMode } from '../tags/picker/rows'
 
 // UI store 的类型层（依赖锁定：ui/ 不直接 import obsidian，
@@ -65,12 +59,13 @@ export type PrefsPatch = {
   tagSort?: TagSortKey
   /** 多选标签组合方式（2026-10-12，持久化偏好；默认「并集」= 升级前写死的行为） */
   tagMatchMode?: TagMatchMode
+  /** 用户保存的命名筛选方案（持久化用户数据；恢复默认不清空） */
+  savedFilters?: SavedFilter[]
   sidebarWidth?: number
   sidebarSide?: 'left' | 'right'
   sections?: SidebarSections
   statsSections?: StatsSections
   reviewCount?: number
-  heatmapMonths?: number
   statsRange?: StatsRange
   statsCustomFrom?: string | null
   statsCustomTo?: string | null
@@ -84,7 +79,6 @@ export type PrefsPatch = {
   brandIcon?: BrandIcon
   brandName?: string
   tagPosition?: TagPosition
-  locPosition?: LocationPosition
   cardFontSize?: number
   cardTitleSize?: number
   cardRadius?: number
@@ -95,6 +89,11 @@ export type PrefsPatch = {
   showCardCopy?: boolean
   showCardTag?: boolean
   showCardDelete?: boolean
+  showCardShare?: boolean
+  /** 卡片标记颜色按钮（2026-12-07，默认 true） */
+  showCardColor?: boolean
+  /** 分享图片内容开关（上次选择，落盘；只影响本机导出） */
+  shareContent?: CardShareContent
   /** 切密度意图期的正文预热比例（v0.9.14 起可配） */
   warmRatio?: WarmRatio
   /** 界面语言（'auto' = 跟随 Obsidian；固定值 = 设置页手动选的） */
@@ -103,19 +102,6 @@ export type PrefsPatch = {
   brandIconImages?: string[]
   /** 左上角自定义图标（上传图片的 vault 相对路径）；空串 = 用预设形状 */
   brandIconImage?: string
-  /** 用户手填的地点坐标（F7，v0.9.25）：地点名 → [纬度, 经度]。
-   *  压过内置字典（coordOfLocation 的用户值优先分支），恢复默认刻意不清 */
-  locCoords?: Record<string, LatLon>
-  /** 用户手填的地点大洲 / 国家（v0.9.30）：地点名 → [大洲, 国家]。
-   *  压过内置字典（regionOfLocation 的用户值优先分支），恢复默认刻意不清 */
-  locRegions?: Record<string, LocRegion>
-  /** 地点分组流显示 / 分组到哪一级（v0.9.30，默认 'name' = 全显） */
-  locLevel?: LocLevel
-  /** 侧栏「全部地点」树的展开方式（2026-10-01，默认 'all' = 全展开不画 twisty） */
-  locTreeExpand?: LocTreeExpand
-  /** 星球外观（2026-10-05，默认 'night'）：night = 夜灯贴图 + 球面暗示光照；
-   *  day = globe.html 那套日地球 + 它的 ambient/key/边缘光配方。见 prefs.ts 的 GlobeEarth */
-  globeEarth?: GlobeEarth
   /** 语义图标覆写表（v0.9.36）：语义名 → Lucide 库 id，稀疏（缺省 = Momo 原形） */
   icons?: IconOverrides
 }
@@ -138,9 +124,13 @@ export interface MomoDomFactory {
   fragment(): DocumentFragment
 }
 
+/** 卡片分享图片渲染结果：成功带 PNG Blob 与像素尺寸，失败带可本地化原因 */
+export type CardShareRenderResult =
+  | { ok: true; blob: Blob; width: number; height: number }
+  | { ok: false; reason: 'too-long' | 'source-gone' | 'render-failed' }
+
 export interface MomoCaps {
-  renderMarkdown(container: HTMLElement, markdown: string): Promise<void>
-  /**
+  renderMarkdown(container: HTMLElement, markdown: string): Promise<void>  /**
    * 释放某个容器的正文渲染生命周期（BUG-218）：渲染时给 `MarkdownRenderer.render`
    * 传的 Component 是**按容器**建的（评审口径 `obsidianmd/no-plugin-as-component`：
    * 传主插件实例会让渲染期登记的子组件永不释放）。容器不再用（React 摘掉卡片 /
@@ -167,6 +157,16 @@ export interface MomoCaps {
    *    两处都不弹 Notice、不重试。
    */
   writeClipboard(text: string): Promise<void>
+  /** 把当前卡片 DOM 生成为所选配色 / 内容的本地 PNG；不写 vault、不联网 */
+  renderCardImage(
+    card: HTMLElement,
+    theme: CardShareTheme,
+    content: CardShareContent,
+  ): Promise<CardShareRenderResult>
+  /** 把已生成的 PNG 写入剪贴板；只允许在用户点击手势里调用 */
+  copyImage(blob: Blob): Promise<void>
+  /** 把已生成的 PNG 下载到用户选择的位置；不写 vault */
+  downloadImage(blob: Blob, filename: string): Promise<void>
   /** 发布一条 Momo（刷新列表；失败时抛错由调用方恢复文本） */
   publish(content: string, tags: string[]): Promise<void>
   /** 新建 Momo 并打开编辑器 */
@@ -181,6 +181,11 @@ export interface MomoCaps {
   /** 就地编辑保存：写回原文件正文（保留 frontmatter），刷新列表 */
   saveEntry(path: string, content: string): Promise<void>
   /**
+   * 给单张卡片设置标记色（2026-12-07）：只写 frontmatter `momoColor`，
+   * 空串 = 删除该键（无标记）。写失败由 caps 层 Notice + rethrow。
+   */
+  setCardColor(path: string, color: CardColor | ''): Promise<void>
+  /**
    * 批量添加标签（多选工具栏）：只写 frontmatter `tags`，正文不动；
    * 已含该标签的 Momo 跳过（不写盘）。写操作串行、单条失败不中断，
    * 汇总提示由本层负责（ui/ 不 import obsidian）。
@@ -192,18 +197,6 @@ export interface MomoCaps {
    * 精确匹配、不连带子标签。串行、单条失败不中断，汇总提示由本层负责。
    */
   removeTags(paths: string[], tags: string[]): Promise<RemoveTagsResult>
-  /**
-   * 批量添加地点（多选工具栏「设地点」的追加态，F1 一期）：只写 frontmatter
-   * `locations`，已含该地点（**按身份**：纽约 / New York 是同一处，BUG-110a）的
-   * Momo 跳过。串行、单条失败不中断，汇总提示由本层负责（ui/ 不 import obsidian）。
-   */
-  addLocations(paths: string[], locations: string[]): Promise<AddLocationsResult>
-  /**
-   * 批量移除地点（「设地点」的移除态，F1 一期）：从这批 Momo 的 frontmatter
-   * `locations` 里摘掉指定地点（**按身份**匹配，不留异写法幽灵 pill），串行、
-   * 单条失败不中断，汇总提示同上。
-   */
-  removeLocations(paths: string[], locations: string[]): Promise<RemoveLocationsResult>
   /**
    * 标签改名 / 合并（读取侧维护）：把 from 及其整棵子树改写成 to，
    * 同时改 frontmatter tags 与正文行内 #标签；串行、单条失败不中断，
@@ -243,42 +236,6 @@ export interface MomoCaps {
    */
   resourceUrl(path: string): string
   /**
-   * 星球贴图的六面 URL（`blob:`，**异步**）—— **cube map 六面**，固定顺序
-   * px/nx/py/ny/pz/nz（three.js CubeTexture 的构造顺序，2026-10-04 起）。旧版是单张
-   * 2048×1024 等距圆柱（在极点有几何奇异），换成 cube 后极点落在 +Z/-Z 面正中。
-   * 2026-10-02 起不再内联进 main.js（内联把 onload 的 parse+eval 抬一大截）。
-   *
-   * 2026-10-13 起给的**不是** `app://` 资源 URL，而是 caps 自己读字节包出来的
-   * `blob:` URL：资源 URL 对文档（app://obsidian.md）是跨源的，`<img>` 不带 CORS
-   * 装载会把 canvas 污染成跨源 → `getImageData` 抛 SecurityError → 六面全解不出
-   * （现场：星球黑卡 + 「下载资源包」说明条，而下载毫无用处）。blob URL 与文档
-   * 同源，画布干净。可选：没有 caps 的环境（jsdom 测试）拿不到 URL，星球只留
-   * SVG 叠层，功能不炸。
-   *
-   * 入参 `earth` = `prefs.globeEarth`（贴图与光照**一起**按档切，见
-   * momo/types/prefs.ts 的 GlobeEarth）；文件名口径只此一处（momo/globe/pack.ts）。
-   */
-  globeCubeUrls?(earth: GlobeEarth): Promise<string[]>
-  /**
-   * 星球资源包的状态（v1.0.0）：`installed` = 12 件贴图文件齐全（本地构建也会把它们
-   * 直接铺进插件目录，那条路不经过下载）；`version` = 记账版本（'' = 没有记账，例如
-   * 手动拷进来的完整包）；`current` = 当前插件版本；`missing` = 缺的文件名。
-   * `version !== current` = 升级插件后需重下。
-   *
-   * 2026-10-13（BUG-219）：资源包从 13 件变 12 件——三维库 globe3d.js 退役（three 随
-   * main.js 发布），包里只剩两套 cube 贴图各六面。
-   */
-  globePackStatus?(): Promise<{ installed: boolean; version: string; current: string; missing: string[] }>
-  /**
-   * 下载星球资源包（v1.0.0）：两套 cube 贴图共 12 张。这是插件**唯一**的
-   * 联网动作，用户显式点击才触发。逐件校验后写盘，全部成功才写记账文件；返回失败件名
-   * 清单（空 = 成功）与失败**口径**（`missing` = 这一版还没发资源包 / `corrupt` = 字节
-   * 被改写 / `network` = 其余）。`onProgress(done, total)` 供 UI 报进度。
-   */
-  downloadGlobePack?(
-    onProgress?: (done: number, total: number) => void,
-  ): Promise<{ ok: boolean; failed: string[]; reason: GlobePackFailure }>
-  /**
    * 开源字体包（2026-10-13，按需下载复活的内置字体）的状态：每套装没装
    * （`<插件目录>/fonts/` 里文件齐不齐；没有记账版本——字体资产名与内容不随
    * 插件版本变）。设置页的字体格子据此分「已下载 / 未下载」两态。
@@ -317,30 +274,7 @@ export interface MomoCaps {
 
 export type MainMode = 'list' | 'review' | 'trash' | 'stats'
 
-/**
- * 回顾筛选的档位（v0.9.37 起四档）。
- *
- * `reviewed` / `unreviewed` 是**有无**两档（回顾过一次 / 从没回顾过）；
- * `recent7` / `recent30` 是**时间窗**两档（近 7 天 / 近 30 天内回顾过），
- * 为「回顾」卡那两格加的——它们此前与「最久未回顾」一样没绑事件，点了没反应。
- *
- * 窗口起算与 `momo/stats/coverage.ts` 的 `last7Start` / `last30Start` 同源：
- * 含今天往前推 6 / 29 天。**两处必须同步**，否则格子上的数字与点下去看到的条数
- * 对不上（D-03：所见即所得）。`recent7` ⊂ `recent30`，但两档各自独立筛选、
- * 不做包含关系推理——用户点哪格就精确看哪档。
- */
-export type ReviewedFilter = 'reviewed' | 'unreviewed' | 'recent7' | 'recent30'
-
-/**
- * 「全部笔记」里的**地点视图**档位（2026-10-01：地点页面撤掉后，星球与地点分组流
- * 都成了全部笔记的一种看法，不再是独立模式）：
- * - `off` = 按密度看常规卡片流（默认）；
- * - `globe` = 球 + 下方常规列表（球是筛选输入面，点光点加/减一个地点筛选）；
- * - `group` = 按地点连成一条连续分组流（原地点模式的主体，组头不吸顶——跟着本组卡片滚走，与日期组头同形制）。
- *
- * 会话内 transient，不入 data.json：跨密度 / 跨模式保留（位姿与选中项同此）。
- */
-export type LocViewMode = 'off' | 'globe' | 'group'
+export type { ReviewedFilter } from '../../momo/types'
 
 export interface UiState {
   caps: MomoCaps | null
@@ -404,6 +338,12 @@ export interface UiState {
    * 这个定「主区怎么组合用户点中的那些行」——一个是挑选候选，一个是读命中口径。
    */
   tagMatchMode: TagMatchMode
+  /** 用户保存的命名筛选方案（持久化用户数据；只存条件快照，不写 Momo 文件） */
+  savedFilters: SavedFilter[]
+  /** 当前应用的方案 id；null = 手动筛选。会话态，不落盘。 */
+  activeSavedFilterId: string | null
+  /** 应用方案时递增：强制搜索草稿机撤销同值但尚未提交的输入。会话态，不落盘。 */
+  searchDraftEpoch: number
   /**
    * 侧栏标签区的两组筛选（v0.9.18，**会话内 transient，不入 data.json**）：
    * 时间 / 附件，组内单选互斥、跨组取交集（管道见 momo/tags/tagFilter.ts）。
@@ -423,19 +363,6 @@ export interface UiState {
   filterDates: string[]
   /** 标签筛选：存**身份键**（ADR-004），每个键命中整棵子树；多选为**并集**（任一命中即显示） */
   filterTags: string[]
-  /**
-   * 地点筛选（2026-10-01 起，多选为**并集**）：存**层级树节点键**——完整路径的
-   * 前缀段（`亚洲\u0000中国`，见 momo/locations/locTree.ts），命中该节点覆盖的**任一路径**
-   * 即算（`entryAtLocNode`）。与其他维度取**交集**；与标签筛选同一个位置、同一个
-   * 味道——地点从「一个浏览模式」降级成「一个筛选维度」就是这个字段（v0.9.31 的
-   * 单值 `locFilter` 是它的前身）。
-   *
-   * 规范化：集合里**永不出现祖先-后代关系**（加新节点时先剔掉它的祖先与后代，
-   * 见 filters.ts 的 toggleLocation，与 ADR-004 的 toggleTag 同一条纪律）。
-   * 会话内 transient，不入 data.json（地点是内容、在 frontmatter；这里只是
-   * 「此刻筛哪几个地区」的 UI 状态）。
-   */
-  filterLocations: string[]
   /**
    * 只看无标签 Momo（统计页「无标签」下钻）：与搜索可叠加（交集），但与标签 / 日期筛选互斥——
    * 选了任何标签或日期即自动退出本模式（结果集必为空，没有并存的意义）。
@@ -468,7 +395,7 @@ export interface UiState {
    * 下钻会话的「今天及以前」闸（BUG-181a）：统计侧每个计数都把未来（预写）条目排除在外
    * （`isFuture` / `allDayCounts` / `lifeCounts` 同一把尺，BUG-96 裁定），下钻列表必须
    * 同集合——否则「柱上写 5、点过去 6 张」。由统计页下钻动作置位；用户任何手动筛选动作
-   * （toggleTag / toggleLocation / 清筛选 / 切模式）即撤掉本闸——之后的列表不再承诺
+   * （toggleTag / 清筛选 / 切模式）即撤掉本闸——之后的列表不再承诺
    * 与某个格子的数字相等，预写条目照常显示（带 scheduled 徽标）。
    */
   drillPastOnly: boolean
@@ -498,8 +425,8 @@ export interface UiState {
   statsSections: StatsSections
   /** 随机回顾每批条数（持久化偏好，1–50） */
   reviewCount: number
-  /** 活跃度热力图滚动窗口月数（持久化偏好，1–12） */
-  heatmapMonths: number
+  /** 活跃度热力图窗口终点月（`YYYY-MM`）；null = 跟随本月。会话态，不落盘 */
+  heatmapMonth: string | null
   /** 统计页时间范围（持久化偏好）：页面顶部切换，关面板后保持 */
   statsRange: StatsRange
   /** 自定义范围起点（YYYY-MM-DD，v0.5.4）；statsRange==='custom' 时生效 */
@@ -539,69 +466,6 @@ export interface UiState {
    * 「dialog 出现的位置，偶尔距离卡片很远」。
    */
   tagPicker: { paths: string[]; mode: TagPickerMode; at?: { x: number; y: number } } | null
-  /**
-   * 侧栏「全部地点」树的**层级过滤档位集合**（2026-10-01 单选，2026-10-10 起
-   * **多选**；会话内 transient，不入 data.json）：`['all']`（缺省）= 完整三级树；
-   * 其余 = **只显示勾中的那几级**，树形照旧（没勾的级收走、子孙顶上父级位，
-   * 见纯函数 `filterLocTreeByLevels`，momo/locations/locTree.ts；档位表
-   * `LOC_TREE_LEVELS`，集合口径 `normalizeLocTreeLevels`）。
-   *
-   * 与上面的 `filterLocations` 是**两件事**，别混：
-   * - `filterLocations` = 「主区筛哪几个地区」——改的是卡片流显示哪些条目；
-   * - 本字段 = 「侧栏这棵树显示哪几级」——改的只是侧栏显示哪些行，
-   *   **不动主区**（分级并组是落盘 pref `locLevel` 的口径，同样正交）。
-   * 勾选的级看不到某个已选节点时（筛着「中国」却只看大洲）也不清筛选。
-   * 不落盘的理由同 tagFilter：「我现在想怎么翻这棵树」是临时意图，重开面板
-   * 回到完整树。
-   */
-  locTreeLevels: LocTreeLevels
-  /**
-   * 过滤序号：每次 `toggleLocation` 都 +1（即使集合内容与结果相同）。地点分组流
-   * 的「滚过去」effect 认它不认集合值——同值重点也要从当前位置再滚一次，
-   * 只靠数组相等判断会漏掉第二次（`filterLocations` 每次都是新数组，但 effect
-   * 的依赖比对仍以序号为唯一信号，读的是同一个道理：意图，不是值）。
-   */
-  locJumpSeq: number
-  /**
-   * 这次选中要星球**转到哪一点**（v0.9.32 修「粗档点球转错城市」）：
-   * 由星球那侧（点球上光点）在 `toggleLocation` 时一并递进来，
-   * 别的入口（侧栏树 / pill）不传 = null。
-   *
-   * 为什么需要它：粗档（大洲 / 国家）下筛选集合存的是**组键**，一组含多枚
-   * 锚点——光凭组键只能在组里挑第一枚（条数最多的那枚），用户点上海的点却转去北京。
-   * 与筛选同一次选中、同一个记忆位：不是 `null` 节点时才有值。
-   * 会话内 transient，不入 data.json。
-   */
-  locGlobeFocus: { lat: number; lon: number } | null
-  /**
-   * 单卡地点编辑弹层（F3）：null = 关闭；否则 = 在改哪一篇 + 弹层落点
-   * （x / y 已由调用方换算成「相对 .momo-app」的偏移）。会话内 transient。
-   */
-  locEditor: { path: string; x: number; y: number } | null
-  /**
-   * 批量「设地点」弹层（F4，与 tagPicker 平行）：null = 关闭；否则 = 作用在这批
-   * 路径上、加还是摘。会话内 transient，不入 data.json。
-   */
-  locPicker: { paths: string[]; mode: LocPickerMode } | null
-  /**
-   * 地点视图档位（2026-10-01，会话内 transient，**不入 data.json**）：
-   * `off`（默认）= 按密度看常规卡片流，`globe` = 星球视图，`group` = 地点分组流。
-   *
-   * 与 `filterLocations` 同一个记忆位：**切模式 / 切密度都不清空**——进回顾再回
-   * 全部笔记，还停在星球上（位姿同样保留，见下面两个字段）。地点视图是「全部笔记」
-   * 的一种看法，不是新的 MainMode（v0.9.25 的 `locGlobe: boolean` 是它的前身：
-   * 那时地点分组流是默认、星球是唯一的额外档，「关掉星球回分组流」的 toggle 语义
-   * 现在由三值档位显式表达）。
-   */
-  locView: LocViewMode
-  /**
-   * 星球位姿（F7，与会话态 locGlobe 同在）：rotLat = 观测倾角（度，北正），
-   * rotLng = 绕竖轴转角（度，东正）。拖拽 / 回正 tween / 选中转向都改这两个数，
-   * 投影纯函数在 ui/globe/globeMath.ts。默认 28 / −8 = 设计稿 F7a 的初始角
-   * （北京 / 纽约 / 上海 三锚点可见）。
-   */
-  locGlobeLat: number
-  locGlobeLng: number
   /** 配色方案（持久化偏好）：内置方案的 id；默认 mist-blue（雾蓝，2026-10-11 起，排第一即是默认） */
   colorScheme: ColorScheme
   /** 自定义 CSS 片段（持久化偏好）：设置页不再提供编辑，盘上残留仍注入；空串 = 不用 */
@@ -622,10 +486,6 @@ export interface UiState {
   brandName: string
   /** 全部笔记卡片标签位置（持久化偏好）：'meta' = 元信息行右侧（默认）| 'bottom' = 卡片底部 */
   tagPosition: TagPosition
-  /** 全部笔记卡片**地点标签**位置（持久化偏好，2026-10-01 从 tagPosition 拆出）：
-   *  'meta' = 元信息行右侧（默认）| 'bottom' = 卡片底部；只作用于 locations pill，
-   *  与正常 #标签（tagPosition）互不影响 */
-  locPosition: LocationPosition
   /** 正文字号（px，持久化偏好，v0.9.12 起滑杆）：App.tsx 挂 --momo-ui-fs-body 内联 var */
   cardFontSize: number
   /** 「短首行作为标题」的标题字号（px，持久化偏好，v0.9.12 新增）：挂 --momo-ui-fs-title 内联 var */
@@ -641,11 +501,16 @@ export interface UiState {
   /**
    * 卡片元信息行右上角那排操作按钮的显隐（持久化偏好，v0.9.22，默认 true = 升级前
    * 写死的行为）。只决定按钮出不出现：加标签 / 删除在多选批量条里仍有入口，复制
-   * 没有第二个入口；只读态的「在 Obsidian 中打开」不受这里管（见 entry.ts 同段）。
+   * 与分享没有第二个入口；只读态的「在 Obsidian 中打开」不受这里管（见 entry.ts 同段）。
    */
   showCardCopy: boolean
   showCardTag: boolean
   showCardDelete: boolean
+  showCardShare: boolean
+  /** 卡片标记颜色按钮的显隐（持久化偏好，2026-12-07，默认 true） */
+  showCardColor: boolean
+  /** 分享图片内容开关（持久化偏好，上次选择）：只影响本机导出，不改卡片本体 */
+  shareContent: CardShareContent
   /** 切密度意图期的正文预热比例（持久化偏好，v0.9.14 起可配，默认 'half'） */
   warmRatio: WarmRatio
   /** 界面语言（持久化偏好）：App 根节点以它为 key，语言切换即整树重挂、copy 全部重读 */
@@ -661,39 +526,6 @@ export interface UiState {
    * 生效位切回形状，**不清清单**——想换回哪张点哪张格子。
    */
   brandIconImages: string[]
-  /**
-   * 用户手填的地点坐标（F7 星球视图，v0.9.25，持久化）：地点名 → [纬度, 经度]。
-   * 星球渲染与设置页「地点」卡共用这一个入口（coordOfLocation 里用户值压过
-   * 内置字典 BUILTIN_LOC_COORDS）。属于用户数据而非视图偏好——恢复默认
-   * 不动它（PREFS_DEFAULTS 里没有这一项），要清在设置页逐项删。
-   */
-  locCoords: Record<string, LatLon>
-  /**
-   * 用户手填的地点大洲 / 国家（v0.9.30，持久化）：地点名 → [大洲, 国家]。
-   * 压过内置字典 BUILTIN_LOC_REGIONS（regionOfLocation 的用户值优先分支）。
-   * 分组流 / 跳转 / pill / 地点弹层 / 星球 / 设置页共用这一个入口。
-   * 属于用户数据而非视图偏好——恢复默认不动它（同 locCoords）。
-   */
-  locRegions: Record<string, LocRegion>
-  /**
-   * 地点分组流显示 / 分组到哪一级（v0.9.30，持久化，默认 'name'）：
-   * 组头写什么、分组按什么并，一个旋钮（LocLevel 三档见 momo/types/prefs.ts）。
-   */
-  locLevel: LocLevel
-  /**
-   * 侧栏「全部地点」树的展开方式（2026-10-01，持久化，默认 'all'）：
-   * `all` = 三级全展开、不画 twisty；`fold` = 行首带 twisty、可收可放。
-   * 只决定「能不能收」，不决定任何一级的可见性（那是 locLevel /
-   * 标题行漏斗 LocTreeLevel 的事）。
-   */
-  locTreeExpand: LocTreeExpand
-  /**
-   * 星球外观（2026-10-05，持久化，默认 'night'）：夜地球 / 日地球。
-   * 两档共用同一套渲染器（几何 / 采样 / 位姿全共用），差别只有贴图与光照配方——
-   * 夜档只补球面暗示（只有临边衰减），日档走 globe.html 的
-   * ambient + key + 背面边缘光。取舍见 momo/types/prefs.ts 的 GlobeEarth。
-   */
-  globeEarth: GlobeEarth
   /**
    * 语义图标覆写表（v0.9.36，持久化）：语义名 → Lucide 库 id，**稀疏**——
    * 表里没有的键 = 用 Momo 原形（PATHS）。Icon 组件按它取形
@@ -731,6 +563,14 @@ export interface UiState {
    * `union` = 并集（任一已选标签命中即显示）、`intersection` = 交集（全部命中才显示）。
    */
   setTagMatchMode(this: void, mode: TagMatchMode): void
+  /** 保存当前筛选为命名方案，并标记为当前方案；空名或已达上限时 no-op。 */
+  saveSavedFilter(this: void, name: string): void
+  /** 重命名方案；保留 id、顺序与条件快照。 */
+  renameSavedFilter(this: void, id: string, name: string): void
+  /** 删除方案；若删的是当前方案，只清高亮，不清当前筛选。 */
+  deleteSavedFilter(this: void, id: string): void
+  /** 原子应用方案：替换全部筛选与排序，回列表并关闭下钻闸。 */
+  applySavedFilter(this: void, id: string): void
   /** 改一组 / 几组标签区筛选（筛选浮层的 chip 用；会话内，不落盘） */
   setTagFilter(this: void, patch: Partial<TagFilterState>): void
   /** 清空两组标签区筛选（筛选浮层「清除全部」与空态按钮用；一次 set 改完） */
@@ -757,64 +597,15 @@ export interface UiState {
   toggleTagPicker(this: void, mode: TagPickerMode): void
   /** 关闭批量标签弹层 */
   closeTagPicker(this: void): void
-  /**
-   * 切换一个地点筛选节点（侧栏「全部地点」树 / 交叉引用 pill / 星球光点共用）：
-   * 已在集合里 = 移除，否则 = 加入（加入时先剔掉它的祖先与后代，与 `toggleTag`
-   * 同一条 ADR-004 纪律：集合里永不出现祖先-后代关系）。地点筛选是**多选并集**，
-   * 与标签 / 日期 / 时段的筛选取交集。
-   *
-   * `focus`（可选）= 这次要星球转到的那一点：只有星球自己的入口知道用户点的是
-   * 哪一枚锚点（粗档下同一组有多枚），其余入口不传 = null → 星球自己挑。
-   */
-  toggleLocation(this: void, key: string, focus?: { lat: number; lon: number } | null): void
-  /**
-   * 侧栏「全部地点」树的层级过滤（标题行那颗漏斗的浮层直调，2026-10-10 起多选）：
-   * `'all'` = 回完整三级树；其余档 = 在集合里加上 / 去掉那一级（去掉后一级不剩
-   * = 回 `['all']`，同筛选 chip 的常例）。只改侧栏这棵树显示哪几级，
-   * **不动 filterLocations**、不碰主区筛选（见 locTreeLevels 注释）。
-   */
-  toggleLocTreeLevel(this: void, level: LocTreeLevel): void
-  /**
-   * 打开单卡地点编辑弹层（F3）：x / y 由调用方按 mappin 按钮相对 .momo-app 的位置
-   * 换算好再传进来——弹层自己再也不去摸真实 DOM。
-   */
-  openLocEditor(this: void, path: string, x: number, y: number): void
-  /** 关闭单卡地点编辑弹层（「完成」/ Esc / 点到别处） */
-  closeLocEditor(this: void): void
-  /**
-   * 批量条「设地点 / 去地点」（F4，与 toggleTagPicker 同构）：同模式再点一次
-   * = 收起，换模式按当前选中集重绑。mode = 'add' 加地点 / 'remove' 摘地点。
-   * （单卡编辑走 openLocEditor——它要带按钮落点，弹层形状也不一样。）
-   */
-  toggleLocPicker(this: void, mode: LocPickerMode): void
-  /** 关闭批量地点弹层（Esc / 写完 / 选中集归零由调用方决定是否调） */
-  closeLocPicker(this: void): void
-  /**
-   * 切地点视图档位（2026-10-01，全部笔记视图分段里的星球 / 地点分组两颗图标）：
-   * `off` = 回常规卡片流，`globe` = 星球，`group` = 地点分组流。位姿不动——关掉
-   * 再开回到离开时的角度。地点视图是「全部笔记」的一种看法，不是新的 MainMode。
-   */
-  setLocView(this: void, view: LocViewMode): void
-  /** 星球位姿（拖拽 / 回正 tween / 选中转向）：倾角与绕竖轴转角，单位度 */
-  setGlobePose(this: void, lat: number, lng: number): void
   setSearch(this: void, search: string): void
   /** 热力图选日（多选，并集）：点一下加入筛选集，再点一下移除；加入时退出「无标签」 */
   toggleFilterDate(this: void, day: string): void
   /** 清空日期筛选（筛选条「清除」/ 空态按钮用） */
   clearFilterDates(this: void): void
-  /** N06：一次清掉全部筛选（搜索 + 日期 + 无标签 + 标签 + 地点 + v0.7.0 五个下钻维度） */
+  /** N06：一次清掉全部筛选（搜索 + 日期 + 无标签 + 标签 + v0.7.0 五个下钻维度） */
   clearFilters(this: void): void
   /** 统计页下钻：单标签筛选（含子树）并跳回列表，清掉日期与搜索 */
   filterByTag(this: void, key: string): void
-  /**
-   * 统计页下钻（v0.9.33 地点维度；2026-10-01 改落回全部笔记）：把该地点设为
-   * **唯一的**地点筛选并跳回列表。与上面那些下钻同一条 D-03 纪律——这一次点击
-   * 是全新起点，其余维度（含搜索与其它地点）一并清掉，不把上一轮的筛选带进来。
-   *
-   * `loc` = 地名（或洲名：洲名本身就是顶级节点）；节点键按 `locFullKey` 折算
-   * （用户手填的 prefs.locRegions 压过内置字典，与侧栏树同一把尺子）。
-   */
-  filterByLocation(this: void, loc: string): void
   /** 统计页下钻：只看无标签 Momo 并跳回列表，清掉标签 / 日期 / 搜索 */
   filterUntagged(this: void): void
   /**
@@ -846,6 +637,8 @@ export interface UiState {
   setStatsCustom(this: void, from: string, to: string): void
   /** 展开 / 收起自定义日期编辑条（transient） */
   setStatsRangeEditing(this: void, editing: boolean): void
+  /** 切换活跃度热力图终点月（`YYYY-MM`）；null = 回到本月。会话态，不落盘 */
+  setHeatmapMonth(this: void, month: string | null): void
   toggleTag(this: void, key: string): void
   /** 切换回顾模式并立即重抽一批 */
   setReviewMode(this: void, mode: ReviewMode): void

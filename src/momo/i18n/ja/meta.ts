@@ -4,7 +4,7 @@
  * `Record<列挙, …>` で宣言するので、「列挙にメンバーを足したのに文言を書き忘れる」
  * とコンパイルで弾かれる。
  */
-import type { BrandIcon, ColorScheme, FontPackId, FontRole, StatsGroupKey, TagMatchMode, TagSortKey } from '../../types'
+import type { BrandIcon, CardColor, ColorScheme, FontPackId, FontRole, StatsGroupKey, TagMatchMode, TagSortKey } from '../../types'
 import type { TagAttachmentFilter, TagTimeFilter } from '../../tags'
 import { CHAR_BIN_UPPER } from '../../stats/constants'
 
@@ -28,7 +28,6 @@ export const meta = {
     output: 'アウトプット',
     rhythm: '記録のリズム',
     tagSystem: 'タグ体系',
-    locations: '場所',
     content: '内容とふりかえり',
   } satisfies Record<StatsGroupKey, string>,
 
@@ -57,6 +56,16 @@ export const meta = {
       desc: '濃炭のベース + 明るい文字 + 琥珀のテーマ（ダーク）。',
     },
   } satisfies Record<ColorScheme, { name: string; desc: string }>,
+
+  /** カードのマーキング色（2026-12-07）：固定六色。色見本メニューの読み上げ名。 */
+  cardColor: {
+    yellow: '黄',
+    orange: 'オレンジ',
+    red: '赤',
+    green: '緑',
+    blue: '青',
+    purple: '紫',
+  } satisfies Record<CardColor, string>,
 
   /** 左上のブランドアイコン名（名前は短く。「デフォルト」は名前に書かない） */
   brandIcon: {
@@ -97,7 +106,6 @@ export const meta = {
   tagCountBin: ['タグなし', '1個', '2個', '3個以上'],
 
   /** ノート一件あたりの場所数の四段（v0.9.33、locCountBuckets と添字対応） */
-  locCountBin: ['場所なし', '1個', '2個', '3個以上'],
 
   /** サイドバーのタグ並べ替えキー名（v0.9.18）。TAG_SORT_KEYS の順に表示 */
   tagSort: {

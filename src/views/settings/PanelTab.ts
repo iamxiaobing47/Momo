@@ -9,7 +9,6 @@ import {
   type ViewId,
 } from '../../momo/types'
 import { copy } from '../../momo/i18n'
-import { useUi } from '../../ui/store'
 import { h, triangleSvg } from './dom'
 import { PREFS_DEFAULTS, SIDEBAR_TOGGLE_KEYS } from './sections'
 import type { SettingsCtx } from './context'
@@ -153,23 +152,15 @@ export function buildPanelTab(ctx: SettingsCtx): void {
    * 不回退的后果：顶栏分段里已经没有这一档的按钮，卡片流却仍在按它渲染——
    * 「现在看的是哪一档」在界面上无迹可寻，两个状态打架。回退与写入合成**一次**
    * setPref，落盘只有一次（sanitizeDensityViews 保证至少一档密度开着，回退目标必存在）。
-   *
-   * 地点两档同理：正停在星球 / 地点分组档，而那一档被关掉 → 把 `locView` 拨回
-   * `'off'`。`locView` 是**会话态不是 pref**（store/location.ts），`setPref` 到不了
-   * 它，所以这里直接调 store——与 settings.ts 的 `useUi.setState` 同一手法。
    */
   const applyViews = (next: DensityViewPref[]): void => {
     const clean = sanitizeDensityViews(next)
     const cur = ctx.service.data.prefs.density
     const stillOn = clean.some((v) => v.id === cur && v.on)
-    // 回退目标**只在前几档密度里找**：地点两档不是密度，`visible[0]` 可能是星球——
-    // 那会把 density 写成 'globe'（不是 Density 的合法值）。`filter(isDensity)`
-    // 把 ViewId[] 收成 Density[]，类型上就说得出「这里只有密度」。
+    // 回退目标只在密度档里找（sanitize 已把非密度档滤掉）
     const onDensities = clean.filter((v) => v.on).map((v) => v.id).filter(isDensity)
     const density: Density = stillOn ? cur : (onDensities[0] ?? 'list')
     ctx.setPref({ densityViews: clean, density })
-    const loc = useUi.getState().locView
-    if (loc !== 'off' && !clean.some((v) => v.id === loc && v.on)) useUi.getState().setLocView('off')
   }
 
   interface ViewRow {

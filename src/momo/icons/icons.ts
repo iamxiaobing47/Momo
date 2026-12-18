@@ -48,6 +48,7 @@ export type IconName =
   | 'clock'
   | 'calendar'
   | 'copy'
+  | 'share'
   | 'pencil'
   | 'flame'
   | 'info'
@@ -56,6 +57,7 @@ export type IconName =
   | 'mappin'
   | 'mappin-off'
   | 'globe'
+  | 'palette'
 
 /** 24×24 视图框内的路径（与设计稿逐字一致）。
  *  导出给设置页复用：同一语义 = 同一形状，形状只在这张表里定义一次。 */
@@ -163,6 +165,14 @@ export const PATHS: Record<IconName, string[]> = {
     'M15.5 3.5v4',
   ],
   copy: ['M9.5 9.5h8A1.5 1.5 0 0 1 19 11v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 8 19v-8a1.5 1.5 0 0 1 1.5-1.5Z', 'M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 4h8A1.5 1.5 0 0 1 14.5 5.5V6'],
+  // 卡片分享：三点连线（Lucide share-2 的路径化形状）
+  share: [
+    'M21 5a3 3 0 1 1-6 0a3 3 0 1 1 6 0Z',
+    'M9 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0Z',
+    'M21 19a3 3 0 1 1-6 0a3 3 0 1 1 6 0Z',
+    'M8.6 13.5 15.4 17.5',
+    'M15.4 6.5 8.6 10.5',
+  ],
   // 卡片操作：在 Obsidian 中打开（编辑）
   pencil: ['M16.8 4.2a1.9 1.9 0 0 1 2.7 0l.3.3a1.9 1.9 0 0 1 0 2.7L8.5 18.5 4.5 19.5l1-4L16.8 4.2Z', 'M14.8 6.2l3 3'],
   // 连续记录的火苗
@@ -199,6 +209,15 @@ export const PATHS: Record<IconName, string[]> = {
     'M3 12h18',
     'M12 3c3.3 2.4 4.9 5.4 4.9 9s-1.6 6.6-4.9 9c-3.3-2.4-4.9-5.4-4.9-9s1.6-6.6 4.9-9Z',
   ],
+  // 卡片标记色（2026-12-07）：调色盘 = 外轮廓右上角留一个缺口（拇指孔），
+  // 盘里三枚小圆点代表可选的颜色。24×24 标准框、无 fill——与其他描边图标同一条
+  // 渲染路径（Lucide 那枚 palette 是实心元素，已被生成器跳过，这枚是手绘等价形）。
+  palette: [
+    'M12 3a9 9 0 1 0 0 18h1.4a1.4 1.4 0 0 0 1-2.4l-.3-.3a1.6 1.6 0 0 1 1.2-2.7H17a4 4 0 0 0 4-4C21 6.8 16.9 3 12 3Z',
+    'M7.6 10h.01',
+    'M12 7.6h.01',
+    'M16 9.4h.01',
+  ],
 }
 
 /**
@@ -217,8 +236,8 @@ export const ICON_NAMES = [
   'upload', 'trash', 'search', 'rows', 'grid', 'focus',
   'more', 'plus', 'tag', 'tag-off', 'pin', 'close', 'arrow-down',
   'arrow-up', 'chevron-up', 'chevron-down', 'chevron-left', 'chevron-right',
-  'check', 'clock', 'calendar', 'copy', 'pencil', 'flame', 'info', 'minus',
-  'reset', 'mappin', 'mappin-off', 'globe',
+  'check', 'clock', 'calendar', 'copy', 'share', 'pencil', 'flame', 'info', 'minus',
+  'reset', 'mappin', 'mappin-off', 'globe', 'palette',
 ] as const satisfies readonly IconName[]
 
 /** 编译期守卫：IconName 加了成员却忘了进 ICON_NAMES → 这一行编译失败。
@@ -247,7 +266,7 @@ export const LUCIDE_ID_SET: ReadonlySet<string> = new Set(LUCIDE_IDS)
  * 早有自己的配置系统——`brandIcon` 8 预设 + `brandIconImages` 上传图片（v0.9.12）。
  * 让 `leaf` 再进新系统等于给同一个位子开第二个配置入口，两套规则打架
  * （点预设还是传图？覆写和上传谁盖谁？）。品牌位维持原状，不进本系统。
- * 其余 37 枚都只经 `<Icon>` 渲染，各是一个语义位，各配各的。
+ * 其余 40 枚都只经 `<Icon>` 渲染，各是一个语义位，各配各的。
  */
 export type ConfigurableIconName = Exclude<IconName, 'leaf'>
 

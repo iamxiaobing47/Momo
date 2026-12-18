@@ -1,24 +1,27 @@
-import { memo, useCallback, useMemo, useRef } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
 import { dayOfCached, useUi } from '../store'
 import { copy } from '../../momo/i18n'
-import { monthWindowEnd, monthWindowStart, parseDay } from '../../momo/dates'
+import { monthWindowEnd, parseDay } from '../../momo/dates'
 import { buildWeeks, levelClass, pickMonthLabels, type HeatCell } from '../../momo/dates'
 import { heatTipText, HeatTip, useCellSize, useHeatTip, type HeatTipApi } from '../kit'
 import { useTodayKey } from '../hooks/useTodayKey'
+import { Icon } from '../shared/icons'
 import { moveDayGridFocus } from './dayGridNav'
+import { HeatmapMonthDialog, monthMenuAnchor } from './HeatmapMonthDialog'
 
 // 活跃度热力图（concept-momo-heatmap）：
-// 滚动窗口月数可配（prefs.heatmapMonths，1–12，默认 1）：窗口 = 含当月在内 N 个
-// **完整的自然月**——起点是 N 个月前的 1 号、终点是当月最后一天（2026-10-09 用户
-// 要求「选 1 个月就完整展示当月的格子」；旧口径终点是今天，月初只画得出几天）。
-// N=1 时副标题写「当前月份」，N≥2 写「最近 N 个月」。
+// **固定单月窗口**（2026-12-07 起去掉「显示月数」偏好）：窗口 = 所选月份一个完整的
+// 自然月——起点是该月 1 号、终点是该月最后一天（2026-10-09 用户要求「选 1 个月就完整
+// 展示当月的格子」；旧口径终点是今天，月初只画得出几天）。未选历史月时副标题写
+// 「当前月份」，选了历史月后只写终点年月（见 copy.heatmap.range 的可选参数）。
+// 右侧副标题可点，打开月份切换 dialog；`heatmapMonth` 是会话态浏览位置，null = 跟随
+// 本月、跨月自动翻页。
 // 色度 = 当日 Momo 条数；点击某日 → 加入列表的日期筛选（v0.5.1 起支持**多选**，
 // 再点同一日移除；多日之间为并集，命中任一即显示）。
-// 列宽 = min(侧栏可视宽 / 列数, 20px)：月数多时列自己收窄铺满，月数少时封顶居中、
-// 不无限放大（1 个月窗口下格子 ≈15.6px，与正文字号相称）。月份标签按**实测列宽**
-// 挑显示（pickMonthLabels：同列折叠 + 从右往左按最小间距贪心，当月永留）——
-// 旧口径「按 idx 奇偶一律隔月」在 3 个月窗口下会留下只覆盖窗口起点那一月的
-// 「6月」、又把当月「9月」跳掉（2026-09-30 用户报障）。
+// 列宽 = min(侧栏可视宽 / 列数, 20px)：单月通常 5–6 列，封顶居中、不无限放大
+// （格子 ≈15.6px，与正文字号相称）。月份标签按**实测列宽**挑显示（pickMonthLabels：
+// 同列折叠 + 从右往左按最小间距贪心，当月永留）。
 // 格子悬浮出「日期 · 条数」提示（kit/HeatCellTip，与统计页日历共用）。
 
 function HeatmapImpl() {
@@ -28,10 +31,11 @@ function HeatmapImpl() {
   const filterDates = useUi((s) => s.filterDates)
   const toggleFilterDate = useUi((s) => s.toggleFilterDate)
   const setSearch = useUi((s) => s.setSearch)
-  const windowMonths = useUi((s) => s.heatmapMonths)
+  const heatmapMonth = useUi((s) => s.heatmapMonth)
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const tip = useHeatTip()
+  const [monthMenu, setMonthMenu] = useState<{ x: number; y: number; from: HTMLElement } | null>(null)
 
   // 语料跟着模式走（v0.9.26）：回收站页的热力图画的是**回收站条目**的活跃度。
   // 它是筛选入口而不是统计口径——点某一天筛的就是主区那批卡片，所以画的必须是
@@ -40,33 +44,37 @@ function HeatmapImpl() {
   const trashEntries = useMemo(() => trash.map((t) => t.entry), [trash])
   const corpus = mode === 'trash' ? trashEntries : entries
 
-  const byDay = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const e of corpus) {
-      const d = dayOfCached(e)
-      map.set(d, (map.get(d) ?? 0) + 1)
-    }
-    return map
-  }, [corpus])
-
   // D-12：热力图窗口的「今天」取自 useTodayKey，不再在 memo 内部现取
   // `new Date()`——旧写法依赖里没有今天，面板跨天时窗口终点与「未来」格判定停在
   // 挂载那天（跨年更明显：去年的格子全被判成未来 / 过去都不更新）。
   const today = useTodayKey()
-  const { weeks, monthLabels } = useMemo(() => {
-    // 终点 = **当月最后一天**（2026-10-09 用户要求「选 1 个月就完整展示当月」：
-    // 旧口径终点是今天，10 月 9 日看过去窗口只有 9 天、两三列，读不出「这个月」
-    // 的形状）。N=1 铺满一张当月日历，N=2 是当月 + 前一月两张，以此类推。
-    const end = monthWindowEnd(parseDay(today))
-    // 起点 = 含当月 N 个自然月的 1 号（N = prefs.heatmapMonths）：2026-10-01、
-    // N=3 时窗口是 8/1 → 10/31，正好铺 8/9/10 三个月，不会横跨 4 个自然月
-    // （旧口径「N 个月前的今天」落到 7/1，首月只露一天——2026-10-01 用户报障
-    // 「活跃度显示最近三个月，但实际显示了四个月」）。列 = 周、首列按星期几补空位。
-    const start = monthWindowStart(end, windowMonths)
-    return buildWeeks(start, end, byDay)
-  }, [byDay, windowMonths, today])
+  const thisYear = Number(today.slice(0, 4))
+  const { byDay, earliestYear } = useMemo(() => {
+    const map = new Map<string, number>()
+    let earliest = ''
+    for (const e of corpus) {
+      const d = dayOfCached(e)
+      map.set(d, (map.get(d) ?? 0) + 1)
+      if (!earliest || d < earliest) earliest = d
+    }
+    return {
+      byDay: map,
+      // 只有未来条目时 earliest 会晚于今年；月份 dialog 的边界仍收在今年。
+      earliestYear: earliest ? Math.min(Number(earliest.slice(0, 4)), thisYear) : thisYear,
+    }
+  }, [corpus, thisYear])
 
-  // 列宽实测（与 CSS 两侧同源）：ResizeObserver 跟随面板拖宽 / 侧栏显隐 / 月数变化。
+  const { weeks, monthLabels } = useMemo(() => {
+    // 起点 = **所选月份的 1 号**（未选月份时 = 当月 1 号），终点 = 该月最后一天。
+    // 2026-10-09 用户要求「选 1 个月就完整展示当月的格子」：旧口径终点是今天，
+    // 10 月 9 日看过去窗口只有 9 天、两三列，读不出「这个月」的形状。单月窗口铺满
+    // 一张完整月份日历；列 = 周、首列按星期几补空位。
+    const start = parseDay(heatmapMonth === null ? `${today.slice(0, 7)}-01` : `${heatmapMonth}-01`)
+    const end = monthWindowEnd(start)
+    return buildWeeks(start, end, byDay)
+  }, [byDay, heatmapMonth, today])
+
+  // 列宽实测（与 CSS 两侧同源）：ResizeObserver 跟随面板拖宽 / 侧栏显隐 / 月份变化。
   // max: 20 必须与 .momo-heat-month / .momo-heat-week 的 max-width: 20px 同值——
   // 旧 bug（v0.9.x）正是两张皮：JS 按未夹的 45.8px 判「全显」、CSS 却把列压回 18px，
   // 「8月」「9月」两盒相邻、文字溢出相叠。
@@ -91,11 +99,33 @@ function HeatmapImpl() {
     [filterDates, toggleFilterDate, setSearch],
   )
 
+  const rangeEnd =
+    heatmapMonth === null
+      ? undefined
+      : copy.date.yearMonth(Number(heatmapMonth.slice(0, 4)), Number(heatmapMonth.slice(5, 7)))
+  const rangeLabel = copy.heatmap.range(rangeEnd)
+
+  // 浮层是 absolute 定位、.momo-app 是基准；锚点换算与右对齐夹取交给 dialog 模块。
+  const toggleMonthMenu = (e: MouseEvent<HTMLButtonElement>): void => {
+    const from = e.currentTarget
+    setMonthMenu((prev) => (prev ? null : { ...monthMenuAnchor(from), from }))
+  }
+
   return (
     <div className="momo-heatmap">
       <div className="momo-heat-head">
         <span className="momo-sidebar-title">{copy.heatmap.title}</span>
-        <span className="momo-heat-range">{copy.heatmap.range(windowMonths)}</span>
+        <button
+          type="button"
+          className="momo-heat-range"
+          aria-label={copy.heatmap.monthButton(rangeLabel)}
+          aria-haspopup="dialog"
+          aria-expanded={monthMenu !== null}
+          onClick={toggleMonthMenu}
+        >
+          <span>{rangeLabel}</span>
+          <Icon name="chevron-down" size={11} strokeWidth={2} className="momo-heat-range-icon" />
+        </button>
       </div>
       <div className="momo-heat-scroll" ref={scrollRef}>
         <div className="momo-heat-months">
@@ -116,6 +146,14 @@ function HeatmapImpl() {
         />
       </div>
       <HeatTip tip={tip.tip} />
+      {monthMenu !== null && (
+        <HeatmapMonthDialog
+          anchor={monthMenu}
+          earliestYear={earliestYear}
+          onClose={() => setMonthMenu(null)}
+          returnFocus={() => monthMenu.from}
+        />
+      )}
     </div>
   )
 }

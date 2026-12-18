@@ -22,8 +22,10 @@
    与之配套的「去装饰」在组件层：标签管理弹层的候选行不再画恒空的 check 圈
    （PopRow 的 bare）、地点队列 chip 不再每颗挂一枚 mappin、输入框下与底栏里
    几句把按钮念一遍的文言整句删除（见各调用点注释）。
-   ⚠️ 行高 28 只属于**浮层候选行**（.momo-pop-row）；卡片右键菜单 / 排序菜单的
+   ⚠️ 行高 28 只属于**浮层候选行**（.momo-pop-row）；排序 / 筛选菜单的
    .momo-pop-menu-item 仍是 32——那是菜单不是列表，条目 ≤4，密度不是它的矛盾。
+   （卡片右键菜单是例外：2026-11-19 起走 .momo-card-menu 紧凑档、项高 28，
+   理由见 60-design/120-card-actions.css。）
    ⚠️ 改这里任何度量，同步改三处估算值：TagEditMenu.MENU_H / TagSortMenu.MENU_H /
    TagFilterMenu.MENU_H / LocEditPop.POP_H（落点夹取用，别在两处各写一个数）。
    ============================================================================ */
@@ -133,21 +135,6 @@
    每颗再挂一枚地图钉只是把同一句话说 N 遍。
    排在基础规则之后：(0,1,0) 同特异性靠源码序覆盖（lint-css 的重复定义只数
    同选择器，这两个选择器不同名，不算重复）。 */
-.momo-loc-chip {
-  gap: 4px;
-  height: 24px;
-  padding: 2px 8px;
-  border-radius: var(--momo-r-3);
-}
-
-/* chip 里的地名：长地名截断，不让 chip 把弹层撑宽（chip 自己有 max-width: 100%） */
-.momo-loc-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* 列表：行距 2（v0.9.26 起 3 → 2），左右各让 5px、行自身再缩 8px，
    文字与头部 14px 对齐。高度随内容，超长内部滚。
    上限 264 → 300：一屏多摆两行（300 / (28+2) = 10 行）——这才是「空间利用率」。 */

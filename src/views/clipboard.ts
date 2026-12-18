@@ -8,6 +8,9 @@
  * 独立直调；`MomoCaps.writeClipboard` 只是同一个函数的转发。全仓不再有第二处
  * `navigator.clipboard.writeText`。
  *
+ * 图片分享同样只走本模块：`writeClipboardImage` 写 PNG，`MomoCaps.copyImage`
+ * 只做转发。文本与图片都永不读剪贴板。
+ *
  * 契约（BUG-235，同 `src/ui/store/types.ts` 的 `MomoCaps.writeClipboard`）：
  * - 只在用户手势里写：永不读剪贴板；
  * - 失败以 rejected Promise 上抛，由调用方决定弹错 / 静默（原生复制兜底）；
@@ -21,4 +24,17 @@ export function writeClipboardText(text: string): Promise<void> {
   const write = navigator.clipboard?.writeText?.bind(navigator.clipboard)
   if (!write) return Promise.reject(new Error('clipboard unavailable'))
   return write(text)
+}
+
+/** 写一张 PNG 到剪贴板；不支持图片写入时按失败处理，调用方提示改用下载。 */
+export function writeClipboardImage(blob: Blob): Promise<void> {
+  const write = navigator.clipboard?.write?.bind(navigator.clipboard)
+  if (!write || typeof ClipboardItem === 'undefined') {
+    return Promise.reject(new Error('image clipboard unavailable'))
+  }
+  try {
+    return write([new ClipboardItem({ 'image/png': blob })])
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error('image clipboard failed'))
+  }
 }

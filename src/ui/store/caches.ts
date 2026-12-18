@@ -40,7 +40,7 @@ export function pinnedNotesSetOf(notes: readonly string[]): Set<string> {
  * `searchableContentOf`（剥行内标签 + Markdown 归一化），更不可能每键重算。
  * 条目内容变更时服务层会造新对象，缓存自然失效。
  *
- * **只折叠正文**（用户裁定 2026-11-01）：`e.tags` / `e.locations` 不参与搜索，
+ * **只折叠正文**（用户裁定 2026-11-01）：`e.tags` 不参与搜索，
  * 行内 `#标签` 也在 `searchableContentOf` 里剥掉了——卡片正文本来就不显示它们
  * （`removeInlineTags` 与渲染同一套口径）。旧实现还会对 `e.tags` 逐条 `includes`，
  * 搜「读书」会被一颗同名标签整批命中，与「搜正文」的直觉不符。

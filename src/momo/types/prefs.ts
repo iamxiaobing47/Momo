@@ -60,30 +60,19 @@ export type Density = 'list' | 'focus'
 export const DENSITIES: readonly Density[] = ['list', 'focus']
 
 /**
- * 顶栏「视图」分段的**全部档位**（2026-10-12 起四档）：两档密度（`Density`）
- * + 地点两档（`globe` 星球 / `group` 地点分组）。
- *
- * 后两档原是 `DensitySegmented` 里**写死追加**的两颗（旧 `withLocViews` 开关），于是设置页
- * 「视图」卡只列得出密度那几档——顶栏按钮比卡里多，用户报「目前有五个视图，这里
- * 只显示了三个视图」。收进同一个数组后，全部档位同一套开关 + 排序，卡与顶栏不再各说
- * 各话；`ListControls` 也不再自己 append 那两颗。
- *
- * 为什么不把两档并进 `Density`：`Density` 是**渲染档**（`registry/densityViews` 的
- * manifest、`prefs.density` 的取值、`sanitizeDensity` 的白名单），地点两档不是密度
- * ——它们是 `locView`（会话态）的两种呈现，`CardFlow` 走另一条分支。并进去会让
- * 「只认密度的那几处」平白多两个值。所以这里是**并集**，密度相关的代码继续只认
- * `DENSITIES`。
+ * 顶栏「视图」分段的全部档位 = 密度档（`Density`）。ViewId 保留为 Density 的别名，
+ * 让 `densityViews` 的存取口径与历史 data.json 的键形状不变（旧值由 sanitize 过滤）。
  */
-export type ViewId = Density | 'globe' | 'group'
+export type ViewId = Density
 
 /**
  * 全部合法值（`sanitizeDensityViews` 的白名单 + 设置页「视图」卡的行序 + 顶栏
- * 默认顺序）。**顺序即默认顶栏顺序**：密度档在前、地点两档在末。
+ * 默认顺序）。**顺序即默认顶栏顺序**。
  */
-export const VIEW_IDS: readonly ViewId[] = [...DENSITIES, 'globe', 'group']
+export const VIEW_IDS: readonly ViewId[] = [...DENSITIES]
 
-/** 这个视图 id 是不是一档密度（地点两档不是） */
-export const isDensity = (id: ViewId): id is Density => DENSITIES.includes(id as Density)
+/** 恒真（保留给历史调用点；ViewId 已收窄为 Density） */
+export const isDensity = (id: ViewId): id is Density => DENSITIES.includes(id)
 
 // ---- 顶栏视图分段的显隐与顺序（v0.9.17，设置页「视图」块可配）----
 
@@ -189,15 +178,54 @@ export const TAG_MATCH_MODES: readonly TagMatchMode[] = ['union', 'intersection'
 /** 默认组合方式：并集（= 本字段存在之前的行为） */
 export const DEFAULT_TAG_MATCH: TagMatchMode = 'union'
 
+// ---- 命名筛选方案（用户 authored 的视图偏好，随 data.json 同步）----
+
+/** 回顾筛选的四档口径；与统计页下钻共用同一组值。 */
+export type ReviewedFilter = 'reviewed' | 'unreviewed' | 'recent7' | 'recent30'
+
+export const REVIEWED_FILTERS: readonly ReviewedFilter[] = ['reviewed', 'unreviewed', 'recent7', 'recent30']
+
+/** 筛选方案里的闭区间；null 表示这一维不限。 */
+export interface FilterRange {
+  min: number
+  max: number
+}
+
+/** 一份筛选方案保存的当前列表条件。日期是具体日，不做「本周」等相对宏。 */
+export interface SavedFilterSnapshot {
+  search: string
+  filterDates: string[]
+  filterTags: string[]
+  untaggedOnly: boolean
+  filterHours: number[]
+  filterWeekdays: number[]
+  filterLength: FilterRange | null
+  filterTagCount: FilterRange | null
+  filterReviewed: ReviewedFilter | null
+  sortMode: SortMode
+  tagMatchMode: TagMatchMode
+}
+
+export interface SavedFilter {
+  id: string
+  name: string
+  filter: SavedFilterSnapshot
+}
+
+/** 方案数量上限：侧栏是导航区，不是查询管理器。 */
+export const SAVED_FILTERS_MAX = 50
+export const SAVED_FILTER_NAME_MAX = 40
+export const SAVED_FILTER_SEARCH_MAX = 1000
+export const SAVED_FILTER_DATES_MAX = 1000
+export const SAVED_FILTER_TAGS_MAX = 200
+export const SAVED_FILTER_ID_MAX = 64
+
 // ---- 侧栏功能显隐与可配数量（v0.4.6 配置项扩展，prefs 的结构化偏好）----
 
 /**
  * 侧栏功能显隐。强相关的绑成一项（用户裁决）：「置顶区 + 全部标签树」合并为 `tags`；
  * 「全部笔记」是基础视图，常驻不可关。
  * 统计页（`stats`）与侧栏速览数字（`quickStats`）是两件事，各自独立开关（用户裁决 v0.4.9）。
- * `locations`（v0.9.31 ④；2026-10-01 晚起常驻）：侧栏「全部地点」层级树
- * （回收站下方），与 `tags` 平级——一个是按标签筛选、一个是按地点筛选，
- * 两套树各自开关。
  */
 export interface SidebarSections {
   /** 统计页（菜单入口 + 页面：累计 / 记录习惯 / 标签排行） */
@@ -210,10 +238,10 @@ export interface SidebarSections {
   review: boolean
   /** 菜单 · 回收站 */
   trash: boolean
+  /** 用户保存的命名筛选方案（菜单下方、标签区上方） */
+  savedFilters: boolean
   /** 置顶标签区 + 全部标签树——强相关（置顶入口就在树 chip 的右键里），绑定开关 */
   tags: boolean
-  /** 「全部地点」层级树（常驻，回收站菜单项下方）：点节点 = 地点筛选条件 */
-  locations: boolean
 }
 
 export const DEFAULT_SECTIONS: SidebarSections = {
@@ -222,8 +250,8 @@ export const DEFAULT_SECTIONS: SidebarSections = {
   heatmap: true,
   review: true,
   trash: true,
+  savedFilters: true,
   tags: true,
-  locations: true,
 }
 
 /** 统计页区块键（= prefs.statsSections 的键）。注册表 / i18n Record / 设置页共用 */
@@ -257,14 +285,6 @@ export interface StatsSections {
   attachments: boolean
   /** 回顾（v0.6.0，v0.7.3 扩容）：近 7 / 30 天回顾条数、最久未回顾 + 已回顾 / 未回顾 / 覆盖率 */
   reviewCoverage: boolean
-  /** 足迹规模（v0.9.33）：地点总数 / 国家 / 大洲 / 平均每条 / 无地点 + 各大洲条数 */
-  locScale: boolean
-  /** 地点排行（v0.9.33）：Top 10 地名，点行跳地点模式选中该地点 */
-  locRank: boolean
-  /** 地点数分布（v0.9.33）：每条 0 / 1 / 2 / 3+ 个地点的条数 */
-  locDist: boolean
-  /** 地点生命（v0.9.33）：新开 / 冷掉 / 最近去过 + 一次性与 Top 3 集中度（全库口径） */
-  locLifecycle: boolean
 }
 
 export const DEFAULT_STATS_SECTIONS: StatsSections = {
@@ -279,21 +299,16 @@ export const DEFAULT_STATS_SECTIONS: StatsSections = {
   heatmap: true,
   attachments: true,
   reviewCoverage: true,
-  locScale: true,
-  locRank: true,
-  locDist: true,
-  locLifecycle: true,
 }
 
 /**
- * 统计页分组（v0.6.1，v0.6.3 / v0.6.5 / v0.6.8 / v0.6.9 随裁剪同步，v0.9.33 增
- * 「地点」组）：统计卡按「语义域」聚成五组，页面
- * （ui/stats）与设置面板的区块开关共用这一份定义，数组顺序即
- * 页面顺序、keys 顺序即组内顺序。分组只影响「在哪里出现」：StatsSections 的
+ * 统计页分组（v0.6.1，v0.6.3 / v0.6.5 / v0.6.8 / v0.6.9 随裁剪同步）：统计卡按
+ * 「语义域」聚成四组，页面（ui/stats）与设置面板的区块开关共用这一份定义，数组
+ * 顺序即页面顺序、keys 顺序即组内顺序。分组只影响「在哪里出现」：StatsSections 的
  * 存取结构不变，sanitize 逻辑不变。
  *
  * 「我的产出」组随年度目标卡移除后只剩内容质量一张：组本身保留——组标题与编译
- * 守卫仍按五组建模，未来往这组加卡不必再动结构。
+ * 守卫仍按四组建模，未来往这组加卡不必再动结构。
  */
 export interface StatsGroup {
   key: StatsGroupKey
@@ -301,10 +316,9 @@ export interface StatsGroup {
   keys: readonly (keyof StatsSections)[]
 }
 
-/** 五个语义域的键。组标题在 `copy.meta.statsGroup`（按这个联合类型声明成 Record → 漏一个编译不过）。
- *  v0.6.7 起组标题不再带副标题：用户裁决「这些提示语文全部都去掉」。
- *  v0.9.33 起第五组「地点」（locations）：与 tagSystem 平级的内容元数据维度。 */
-export type StatsGroupKey = 'output' | 'rhythm' | 'tagSystem' | 'locations' | 'content'
+/** 四个语义域的键。组标题在 `copy.meta.statsGroup`（按这个联合类型声明成 Record → 漏一个编译不过）。
+ *  v0.6.7 起组标题不再带副标题：用户裁决「这些提示语文全部都去掉」。 */
+export type StatsGroupKey = 'output' | 'rhythm' | 'tagSystem' | 'content'
 
 export const STATS_GROUPS = [
   {
@@ -318,10 +332,6 @@ export const STATS_GROUPS = [
   {
     key: 'tagSystem',
     keys: ['tags', 'tagDist'],
-  },
-  {
-    key: 'locations',
-    keys: ['locScale', 'locRank', 'locDist', 'locLifecycle'],
   },
   {
     key: 'content',
@@ -365,14 +375,6 @@ export const REVIEW_MODES: readonly ReviewMode[] = ['random', 'week', 'month', '
  * 实际一直是无加权的随机抽，见 2026-10-24 报障）。旧盘缺键 → 这个值，零迁移。
  */
 export const DEFAULT_REVIEW_MODE: ReviewMode = 'random'
-
-/**
- * 活跃度热力图滚动窗口（月）：合法区间与默认值。
- * 默认 **1**（2026-10-13 用户裁定「默认配置 - 回顾与活跃度，热力图显示月数应该为 1」；
- * 此前默认 3）。只作用于**新装 / 盘上缺键**的读盘，已存了值的用户零变化——想铺几个月
- * 在设置页「回顾与活跃度」里拖滑块（1–12）。
- */
-export const HEATMAP_MONTHS = { min: 1, max: 12, default: 1 } as const
 
 // ---- 统计页时间范围（v0.4.17，v0.5.4 增自定义区间；prefs 的结构化偏好）----
 
@@ -447,6 +449,39 @@ export const COLOR_SCHEMES: ReadonlyArray<{
   { id: 'stepfun', swatch: '#0a58d0' },
   { id: 'ink-night', swatch: '#d9a441' },
 ]
+
+/**
+ * 卡片图片分享可选的配色：**与面板当前配色完全同一份**（五套，顺序同
+ * COLOR_SCHEMES），不另造图片专用色。`Record<ColorScheme, …>` 不是必需的——
+ * 这里直接复用联合类型，新增一套主题时自动出现在分享弹层里。
+ */
+export type CardShareTheme = ColorScheme
+export const CARD_SHARE_THEMES: readonly CardShareTheme[] = COLOR_SCHEMES.map((scheme) => scheme.id)
+
+/** 分享弹层默认跟随当前配色（五套全覆盖，没有回退分支） */
+export function defaultCardShareTheme(current: ColorScheme): CardShareTheme {
+  return current
+}
+
+/**
+ * 分享图片的内容开关（`prefs.shareContent`）：只作用于本机导出，不改卡片本体。
+ * 文字固定保留；标签 / 日期各自独立，默认关。`text` 留作旧盘面兼容字段，
+ * 读入时强制为 true，避免旧设置把正文关掉。
+ *
+ * 「一次性的，但下次分享会记住上次的选择」：它是一次分享的选项，不是卡片展示
+ * 偏好；落进 prefs 只为实现「记住上次选择」，不参与卡片渲染。
+ */
+export interface CardShareContent {
+  text: boolean
+  tags: boolean
+  date: boolean
+}
+
+export const DEFAULT_CARD_SHARE_CONTENT: CardShareContent = {
+  text: true,
+  tags: false,
+  date: false,
+}
 
 /** 自定义 CSS 片段的长度上限：data.json 是配置文件，不该被当成编辑器存超大文本 */
 export const CUSTOM_CSS_MAX = 200_000
@@ -565,16 +600,6 @@ export const DEFAULT_BRAND_NAME = 'Momo'
  */
 export type TagPosition = 'meta' | 'bottom'
 
-/**
- * 「全部笔记」卡片里**地点标签**（frontmatter `locations`）的排布
- * （2026-10-01 用户要求把原来的「标签位置」拆成两档：标签指正常 #标签、
- * 地点指地点标签）。取值空间与 `TagPosition` 相同，但两者**互不影响**：
- *  `meta`   = 元信息行右侧（默认，= 拆分前地点 pill 一直待的地方，升级后观感不变）
- *  `bottom` = 卡片底部单独一行
- * 只影响「全部笔记」的卡片；随机回顾卡固定 meta（与 #标签 同一条规矩）。
- */
-export type LocationPosition = 'meta' | 'bottom'
-
 // ---- UI 微调与卡片信息细节（v0.9.1）----
 
 /**
@@ -589,8 +614,7 @@ export const UI_SCALES: readonly UiScale[] = ['sm', 'md', 'lg']
 
 /**
  * 卡片元信息行的日期粒度（v0.9.1）：
- * `auto` = 默认行为（列表 / 焦点只显示时刻，地点分组档补月日——
- *         前者日期在分组标题上，后者组头是地名、没有日期可依附）；
+ * `auto` = 默认行为（列表 / 焦点只显示时刻，日期在分组标题上）；
  * `day`  = 一律「月日 + 时刻」；`full` = 一律「YYYY-MM-DD + 时刻」。
  */
 export type CardStamp = 'auto' | 'day' | 'full'
@@ -645,87 +669,6 @@ export function warmRatioValue(ratio: WarmRatio): number {
 // ---- 地点层级（v0.9.30「地点名前加大洲和国家」，2026-09-30 用户裁定）----
 
 /**
- * 地点分组流**显示 / 分组到哪一级**（`prefs.locLevel`）。一个旋钮同时管两件事：
- * 组头写什么、分组按什么并——选粗一级，同粗度的地点就并成一组：
- *
- * - `name`（默认）：按地点分组，组头 = `大洲 · 国家 · 地名`（`亚洲 · 中国 · 北京`）。
- *   老用户升上来的观感 = 升级前多一个大洲 / 国家前缀；
- * - `country`：按国家分组，组头 = `大洲 · 国家`（`亚洲 · 中国`）；
- * - `continent`：按大洲分组，组头 = `大洲`（`亚洲`）。
- *
- * 为什么不是三个复选框（大洲 / 国家 / 地名各自勾）：勾掉中间那一级会得到
- * `亚洲 · 北京` 这种断层级路径，而用户举的两个例子（「大洲和国家」「大洲」）
- * 都是**逐级收窄**。一级一档没有非法组合，也天然覆盖「全显」。
- *
- * 大洲 / 国家**查不到的地点**（内置字典没收录、用户也没手填）在这种档位下
- * 按地名自成一组——见 locations.ts 的 locPartsOf：宁可退化，也不造
- * 「未知大洲」虚拟组把没数据伪装成有数据。
- */
-export type LocLevel = 'continent' | 'country' | 'name'
-
-/** 全部合法值（顺序 = 设置页分段控件的顺序：粗 → 细） */
-export const LOC_LEVELS: readonly LocLevel[] = ['continent', 'country', 'name']
-
-/** 默认档位：全显（大洲 · 国家 · 地点名）= 用户要的「地点名前加大洲和国家」 */
-export const DEFAULT_LOC_LEVEL: LocLevel = 'name'
-
-// ---- 侧栏「全部地点」树的展开方式（2026-10-01，用户要求「在设置里添加配置，有两种」）----
-
-/**
- * 侧栏「全部地点」那棵树的展开方式（`prefs.locTreeExpand`）——管的是
- * **要不要有展开 / 收起这颗钮**，与树长什么样（大洲分组卡）无关：
- *
- * - `all`（**默认**）：三级一次铺开，**一颗 twisty 都不画**。大洲卡 / 国家行
- *   的行首因此也不用留那 18px 的空位，地名直接顶到左缘，最窄档下多出几个字的
- *   宽度。代价是用户没法只留「大洲」那一层——想少看几行就把侧栏拉窄，
- *   或者用标题行那颗漏斗平铺到某一级（`locTreeLevels`，那是**另一个维度**）。
- * - `fold`：每个有子级的节点行首带一颗 twisty，点它收 / 放它那一支；
- *   默认仍是**全展开**的状态（收起集恒以空集起步），所以切到这一档不会
- *   让内容突然消失——变的只是「多了一颗可以按的钮」。
- *
- * 为什么默认 `all`：树是「挑一个地点去筛」的入口，不是「浏览我的地点分布」的
- * 地方（分布归统计页的地点四张卡）。默认把地点露出到底，点一下就到；需要
- * 注意力集中时（比如在同一个大洲里翻城市）再自己切到 `fold`。
- *
- * 与 `locTreeLevels`（标题行漏斗勾的那几级）的分工：那个把树**砍**到某几级显示
- * （是视图，只动侧栏），这个只决定**能不能收**（是交互，不动任何一级的可见性
- * 默认值）。两个都是纯视图偏好（ADR-003），都不写进任何 Momo。
- */
-export type LocTreeExpand = 'all' | 'fold'
-
-/** 全部合法值（顺序 = 设置页分段控件的顺序：铺开在前、可收在后；也是 sanitize 白名单） */
-export const LOC_TREE_EXPANDS: readonly LocTreeExpand[] = ['all', 'fold']
-
-/** 默认档位：三级全展开、不画 twisty（2026-10-01 用户裁定，也是换造型时的现状） */
-export const DEFAULT_LOC_TREE_EXPAND: LocTreeExpand = 'all'
-
-// ---- 星球外观（v0.9.x，2026-10-05「一个夜地球、一个日地球」）----
-
-/**
- * 星球视图那颗球长什么样（`prefs.globeEarth`）——**贴图与光照配方一起切**：
- *
- * - `night`（默认）：NASA Black Marble 夜灯原图（随插件发布的六面 cube）。光照只补
- *   「这是个球」的暗示——**只有临边衰减**（球缘比盘心暗，盘因此鼓起来），
- *   **不加边缘光**（2026-10-06 用户定案「外层不要加光圈」），也**刻意不加方向光**：
- *   夜地球本身是「全球夜景合成」，加晨昏线等于宣布一半地球是白天，
- *   会平白抹掉半个世界的城市灯光。
- * - `day`：`outputs/polefix_v2/globe.html` 自己读的那套日地球（真彩色、无云）。
- *   走 globe.html 的原配方（ambient 0.85 + 主光 0.9 + 背面边缘光 0.35）——日地球的
- *   贴图本来就该有受光面与背光面，那套配方正是它的正解，代价是彻底没有「夜」。
- *
- * 为什么做成偏好而不是二选一写死：两档是**同一套渲染器**（几何 / 采样 / 位姿全共用），
- * 差别只有贴图与光照函数，工程上就是多带一套六面图（≈3.6MB）。纯视图偏好（ADR-003），
- * 不写进任何 Momo。两档的参数与对比稿见 `docs/design/mockups/globe-lighting/`。
- */
-export type GlobeEarth = 'night' | 'day'
-
-/** 全部合法值（顺序 = 设置页分段控件的顺序；也是 sanitize 的键白名单） */
-export const GLOBE_EARTHS: readonly GlobeEarth[] = ['night', 'day']
-
-/** 默认档：夜灯贴图（日地球那套要另装六面图，且升级前用户看到的一直是夜地球） */
-export const DEFAULT_GLOBE_EARTH: GlobeEarth = 'night'
-
-/**
  * 左上角自定义图标（用户上传图片）的体积上限（字节）：data.json 只存路径，
  * 文件本体在 vault 里。侧栏那枚 mark 只有 30px（图标约 18px），太大的图没有意义。
  */
@@ -744,25 +687,6 @@ export const BRAND_ICON_EXTS: readonly string[] = ['png', 'jpg', 'jpeg', 'webp',
  * 点了给一句人话（见 copy.settingsPage.look.brandIconUpload.maxed）。
  */
 export const BRAND_ICONS_MAX = 8
-
-// ---- 新建笔记的 frontmatter 带不带空 locations（v0.9.28 起）----
-
-/**
- * 新建 Momo 时要不要在 frontmatter 里直接写一行 `locations: []`
- * （与 `tags: []` 并排；字段形状见 types/entry.ts 的 newNoteLocations）。
- *
- * 开（**默认**）= 点「写点什么」/ 发布 / 补记建出来的每篇新笔记都带着这个空字段，
- * 在 Obsidian 的属性面板里点开就能直接填地点——不必先有第一篇带地点的笔记，
- * 才在「加属性」的建议里认出 `locations` 这个名字；
- * 关 = 与 v0.9.27 之前逐字节一致，只有真的用过地点（批量「设地点」/ 手写
- * frontmatter）的笔记才有这一行。
- *
- * 只影响**新建那一刻的模板**：老笔记一个字节都不动。读侧对「缺省」与「空数组」
- * 一视同仁（`locationsOf` 都归成「没有地点」，见 momo/locations.ts），
- * 所以开与关对列表 / 地点分组流 / 统计没有任何可感知差异——它改的是
- * 用户打开新笔记时第一眼见到的那几行 frontmatter。
- */
-export const DEFAULT_NEW_NOTE_LOCATIONS = true
 
 // ---- 界面语言（设置页可手动选择；'auto' = 跟随 Obsidian 的界面语言）----
 

@@ -1,5 +1,4 @@
 import type { MomoEntry, StatsRange } from '../types'
-import type { LocRegion } from '../locations'
 import { compareTimeKey, dayWindowStart, localDay, monthWindowStart, parseDay, startOfToday, startOfWeek } from '../dates'
 // insights 的日期键由 facts 预折叠一次，直接喂 insightsFromDays（另收 entries 自己
 // 折算的那条入口已于 2026-10-11 删除，统计页不需要付那笔 new Date）。
@@ -20,7 +19,6 @@ import { CHAR_BIN_UPPER, DAY_MS, STATS_COLD_DAYS, STATS_COUNT_BUCKET_MAX, STATS_
 import { dayDiff, factsOf, normalizeCustom, shiftDay, statsWindow, type EntryFact } from './window'
 import { notesMilestoneOf, streakMilestoneOf } from './milestones'
 import { windowScalars } from './scalars'
-import { locLifecycleOf, locStatsOf } from './locations'
 
 /**
  * 统计主函数（ADR-005 本地确定性统计同口径）：只读 Momo 投影派生数字，不联网、不写文件；
@@ -35,20 +33,13 @@ import { locLifecycleOf, locStatsOf } from './locations'
  *   与 90d / ytd 同一套筛选口径，只是起止不由今天反推。
  *
  * 一句话结构（拆模块后各段的去处）：facts / 窗口折叠在 `window.ts`，数数标量在
- * `scalars.ts`，里程碑在 `milestones.ts`，地点维度在 `locations/locations.ts`——本文件只留
- * **那一遍主循环与全库维度的组装**。
- *
- * 地点维度（v0.9.33）：规模 / 分布 / 排行 / 洲际覆盖随 range（数数卡），生命周期
- * （新开 / 冷掉 / 最近去过）是全史概念，与标签 lifecycle 同纪律。`locRegions`
- * （用户手填的大洲 / 国家，压过内置字典）由调用方从 prefs 递给来——不递就按内置
- * 字典折算，与分组流同一个优先级。
+ * `scalars.ts`，里程碑在 `milestones.ts`——本文件只留**那一遍主循环与全库维度的组装**。
  */
 export function computeStats(
   entries: readonly MomoEntry[],
   now: Date = new Date(),
   range: StatsRange = 'all',
   custom?: { from: string | null; to: string | null } | null,
-  locRegions?: Readonly<Record<string, LocRegion>> | null,
 ): MomoStats {
   const today = startOfToday(now)
   const todayStr = localDay(today)
@@ -98,10 +89,6 @@ export function computeStats(
 
   // 「数数」指标的口径真值（见 scalars.ts 的 windowScalars 注释）
   const base = windowScalars(scopedFacts)
-  // 地点维度（范围口径）：独立一趟（与 windowScalars 同款的多趟结构——都是
-  // O(scoped) 的线性遍，主循环照旧只管自己那几组分布）。locations 读侧已归一，
-  // 归属折算按地名缓存，不再每条现查字典。
-  const loc = locStatsOf(entries, scopedIdx, base.total, locRegions)
   // 连续记录 / 本周 / 本月：与侧栏洞察同一套纯逻辑（一处定义）。
   // 传**范围过滤后**的集合：streak / 本周 / 本月都是**范围内**口径——streak 是
   // 「范围内连续」（今年 / 近 90 天的年界会截断它）。旧注释断言「本周 / 本月窗口
@@ -449,9 +436,6 @@ export function computeStats(
   // N15 同款：todayStr 是循环外常量，parseDay 不许进 map——冷标签有多少个就白建
   // 多少个 Date（§3.2）。computeStats 每个 vault 事件（150ms 防抖 refresh）都跑一遍。
   const todayMs = parseDay(todayStr).getTime()
-  // 地点生命周期（全库）：与标签 coldTags 共用 todayMs / todayStr / coldBefore /
-  // newTagStart 同一批阈值——窗口定义只在 compute.ts 一处，两个维度不会各算一份。
-  const locLifecycle = locLifecycleOf(entries, facts, { newTagStart, coldBefore, todayMs, todayStr })
   // 截断前不算 days（BUG-59）：排序键只有 count / day，days 挪到 slice 之后，
   // 只对最终展示的 Top N 付 parseDay——老库冷标签成百上千时不必全量建 Date。
   const coldTags: ColdTagRank[] = coldTagAll
@@ -508,8 +492,6 @@ export function computeStats(
     maxLength,
     untaggedCount: base.untaggedCount,
     untaggedRatio: base.total ? base.untaggedCount / base.total : 0,
-    loc,
-    locLifecycle,
     weekPrevCount,
     monthPrevCount,
     last30ActiveDays,

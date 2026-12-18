@@ -5,8 +5,8 @@ import { copy } from '../momo/i18n'
 import { dayMoment, localDay } from '../momo/dates'
 import { errMsg } from '../momo/core'
 import { applyFontVars } from '../ui/shared/fontStyle'
-import type { GlobeEarth } from '../momo/types'
-import { writeClipboardText } from './clipboard'
+import { writeClipboardImage, writeClipboardText } from './clipboard'
+import { downloadCardShareImage, renderCardImage } from './cardShare'
 
 // `MomoCaps` 的组装：ui/ 与 service 之间**唯一**的通道。
 // ui/ 不 import obsidian（AGENTS.md §3.1），所有需要 Obsidian 能力的地方都在这里
@@ -271,16 +271,6 @@ export async function futureCreate(service: MomoService, day: string): Promise<v
 }
 
 export function buildCaps(service: MomoService): MomoCaps {
-  /**
-   * 某一档贴图的 `blob:` URL（会话级缓存）。
-   *
-   * URL 稳定是两件事的前提：① globeTexture 的模块级解码缓存（键 = 六面 URL 拼接）
-   * 才命中，切视图不重复读盘 + 解码；② 解码出来的 canvas 不再被跨源污染——
-   * blob URL 与创建它的文档**同源**（根因与现场见 service.readGlobeCubeFaces 注释）。
-   *
-   * 失败不进缓存：缺件 / 权限异常时下次挂载照常重试（与 globeTexture 的解码缓存同口径）。
-   */
-  const cubeUrls = new Map<GlobeEarth, Promise<string[]>>()
   return {
     renderMarkdown: (container, markdown) =>
       MarkdownRenderer.render(service.app, markdown, container, service.rootPath(), componentFor(container)),
@@ -315,6 +305,26 @@ export function buildCaps(service: MomoService): MomoCaps {
     // 右键菜单可能在面板还没挂载时打开（那一刻没有 caps），所以那一侧直调同一个函数，
     // 本文件只做转发；B12「未取到方法按失败算」的口径一并住在那边的文件头。
     writeClipboard: (text) => writeClipboardText(text),
+    // 卡片图片分享：渲染只返回本地 Blob / 失败原因；剪贴板与下载的 Notice 留在 views 层。
+    renderCardImage: (card, theme, content) => renderCardImage(card, theme, content),
+    copyImage: async (blob) => {
+      try {
+        await writeClipboardImage(blob)
+        notice(copy.card.share.copied)
+      } catch (e) {
+        notice(copy.card.share.copyFailed)
+        throw e
+      }
+    },
+    downloadImage: async (blob, filename) => {
+      try {
+        await downloadCardShareImage(blob, filename)
+        notice(copy.card.share.downloaded)
+      } catch (e) {
+        notice(copy.card.share.downloadFailed)
+        throw e
+      }
+    },
     // 发布 Momo：创建失败必须让调用方知道（别让「点了一下，什么都没发生」）
     publish: async (content, tags) => {
       try {
@@ -349,6 +359,17 @@ export function buildCaps(service: MomoService): MomoCaps {
         throw e
       }
     },
+    // 卡片标记色（2026-12-07）：写 frontmatter 之后显式 refresh，卡片底色当场变。
+    // 与 saveEntry 同一套失败口径（Notice + rethrow）。
+    setCardColor: async (path, color) => {
+      try {
+        await service.setCardColor(path, color)
+        await useUi.getState().refresh()
+      } catch (e) {
+        notice(copy.errors.writeFailed(errMsg(e)))
+        throw e
+      }
+    },
     // 批量加标签：写文件由 service 负责，汇总提示放这一层（ui/ 不 import obsidian）。
     // 全量成功不弹——结果在卡片上当场可见；有跳过 / 失败、与「已选 N 条」对不上才弹。
     addTags: async (paths, tags) => {
@@ -366,21 +387,7 @@ export function buildCaps(service: MomoService): MomoCaps {
       if (r.skipped > 0 || r.failed > 0) notice(copy.tags.notice.removeDone(r))
       return r
     },
-    // 批量添加地点（多选工具栏「设地点」的追加态）：只写 frontmatter locations，
-    // 与 addTags 同一分工（写盘在 service、汇总提示在这一层；全量成功不弹）。
-    addLocations: async (paths, locations) => {
-      const r = await service.addLocations(paths, locations)
-      await useUi.getState().refresh()
-      if (r.skipped > 0 || r.failed > 0) notice(copy.location.notice.addDone(r))
-      return r
-    },
-    // 批量移除地点（「设地点」的移除态）：同样只写 frontmatter；skipped = 一条都没有的条数。
-    removeLocations: async (paths, locations) => {
-      const r = await service.removeLocations(paths, locations)
-      await useUi.getState().refresh()
-      if (r.skipped > 0 || r.failed > 0) notice(copy.location.notice.removeDone(r))
-      return r
-    },
+    // 批量添加地点已随地点功能移除
     // 标签改名 / 合并：service 负责全库改写（frontmatter + 正文行内），
     // 这里收尾一次全量 refresh；全量成功不弹（新名字是用户刚输入的，树当场刷新），
     // 只报失败条数。非法目标抛的 invalidTag 已是完整文案，直接透传。
@@ -471,51 +478,8 @@ export function buildCaps(service: MomoService): MomoCaps {
     // vault 内路径 → app:// URL（Obsidian 自己的资源协议，桌面 / 移动端都认）。
     // 左上角自定义图标靠它把盘上的图片显示进侧栏品牌标。
     resourceUrl: (path) => service.app.vault.adapter.getResourcePath(path),
-    // 星球贴图（2026-10-02 独立产物；2026-10-04 起 cube map 六面；2026-10-05 起
-    // **两套**：夜地球 / 日地球，按 prefs.globeEarth 切；2026-10-13 起**读字节包 blob: URL**）：
-    // 不再内联进 main.js——内联会把 onload 的 parse+eval 抬一大截，而贴图只在切到
-    // 星球档时才用得上。六面名与 scripts/vault-targets.mjs 的 GLOBE_TEXTURES 同一份
-    // 真源（那侧管部署 + verify）；运行期这一侧的读取口径在 momo/globe/pack.ts 的
-    // globePackCubeNames，与资源包下载清单同源。顺序固定 px/nx/py/ny/pz/nz。
-    //
-    // 为什么不是资源 URL（旧实现）：`resourcePathPrefix` 形式的 URL 对文档
-    // （app://obsidian.md）是**跨源**的，`<img>` 不带 CORS 装载会把 canvas 污染成
-    // 跨源 → getImageData 抛 SecurityError → 六面全解不出（现场见
-    // service.readGlobeCubeFaces）。自己读字节再包 `blob:` URL 从根上免掉这条。
-    //
-    // ⚠️ 它必须是**异步**的：读盘是异步的。调用方（GlobeStage / globePrewarm）
-    // 在拿到六面之前不许画球，也不许把「还没读」当成「读失败」。
-    globeCubeUrls: (earth) => {
-      const hit = cubeUrls.get(earth)
-      if (hit) return hit
-      const pending = service
-        .readGlobeCubeFaces(earth)
-        .then((faces) => faces.map((buf) => URL.createObjectURL(new Blob([buf], { type: 'image/png' }))))
-      cubeUrls.set(earth, pending)
-      pending.catch(() => {
-        if (cubeUrls.get(earth) === pending) cubeUrls.delete(earth)
-      })
-      return pending
-    },
-    // 星球资源包（v1.0.0）：两套 cube 贴图（12 张）是**可选下载**——商店 / BRAT 只下发
-    // main.js / manifest.json / styles.css，重资产到不了自动安装的用户手里。这两条是
-    // 下载入口的能力面；网络与写盘在 service.downloadGlobePack，这里只把「当前插件
-    // 版本」顶进去当记账口径（release 的 tag = 版本号）。
-    //
-    // 2026-10-13（BUG-219）：包里的三维库 globe3d.js 退役——three 随 main.js 静态发布，
-    // `MomoCaps.globe3dUrl` 与运行期 <script> 注入整条契约一并删掉（评审把
-    // createElement('script') 列为 Error）。
-    globePackStatus: async () => ({ ...(await service.globePackStatus()), current: service.pluginVersion }),
-    downloadGlobePack: async (onProgress) => {
-      const res = await service.downloadGlobePack(service.pluginVersion, onProgress)
-      // 成功就把贴图的 blob URL 缓存作废：下一次挂载重新读字节，刚下下来的贴图立刻生效
-      // （清缓存不等于重挂舞台——真正拿到新图还要一次挂载，见 GlobeView 的 stageKey）
-      if (res.ok) cubeUrls.clear()
-      return res
-    },
-    // 开源字体包（2026-10-13）：与星球资源包同一条按需下载路。这三条是 ui 侧的
-    // 能力面——面板挂载时的懒注册（偏好引用了某套字体才读字节）走它们；设置页
-    // （views 层）直接用 service，不绕道 caps。
+    // 开源字体包（2026-10-13）：这三条是 ui 侧的能力面——面板挂载时的懒注册
+    // （偏好引用了某套字体才读字节）走它们；设置页（views 层）直接用 service，不绕道 caps。
     fontPackStatus: async () => service.fontPackStatus(),
     downloadFontPack: async (id, onProgress) =>
       service.downloadFontPack(id, onProgress),

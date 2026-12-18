@@ -9,10 +9,13 @@
   position: relative;
 }
 
-/* ---- 顶栏（设计稿 §1 .tb：64px / 24px 内距 / 10px 间距）---- */
+/* ---- 顶栏（设计稿 §1 .tb：64px / 24px 内距 / 10px 间距）----
+   2026-12-07 用户要求「上下空间稍微小一点，提供空间利用率」：64 → 52。
+   控件本身仍是 34px（搜索 / 分段 / 图标钮的既有尺寸不动），上下各留 9px；
+   窄面板换行时 min-height 只当下限，不会裁内容。 */
 .momo-topbar {
   flex-wrap: wrap;
-  min-height: 64px;
+  min-height: 52px;
   flex: none;
   display: flex;
   align-items: center;

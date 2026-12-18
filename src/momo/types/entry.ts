@@ -1,18 +1,14 @@
-import type { LatLon } from '../locations'
-import type { LocRegion } from '../locations'
 import type { IconOverrides } from '../icons'
 import type { ReviewMode } from '../review/review'
 import type {
   BrandIcon,
+  CardShareContent,
   CardStamp,
   ColorScheme,
   Density,
   DensityViewPref,
-  GlobeEarth,
   LangPref,
-  LocLevel,
-  LocationPosition,
-  LocTreeExpand,
+  SavedFilter,
   SidebarSections,
   SortMode,
   StatsRange,
@@ -85,6 +81,12 @@ export interface TrashItem {
   entry: MomoEntry
 }
 
+/** 卡片标记色（frontmatter `momoColor`）：用户给单张卡片选的固定色号。
+ *  只影响卡片底色，不参与筛选 / 排序 / 统计；空串 = 无标记（不使用 frontmatter 键）。
+ *  顺序即卡片颜色菜单里的展示顺序；名字在 `copy.meta.cardColor`（Record 全键覆盖）。 */
+export const CARD_COLORS = ['yellow', 'orange', 'red', 'green', 'blue', 'purple'] as const
+export type CardColor = (typeof CARD_COLORS)[number]
+
 /** 一条 Momo 的索引投影（随 vault 事件重建，不缓存正文） */
 export interface MomoEntry {
   /** vault 内相对路径 */
@@ -95,6 +97,8 @@ export interface MomoEntry {
   createdAt: string
   /** ISO 时间戳，文件 mtime（= Obsidian 的「修改时间」）：「按更新时间排序」的依据 */
   updatedAt: string
+  /** 卡片标记色（frontmatter `momoColor`）：空串 / 缺省 = 无标记 */
+  cardColor?: CardColor | ''
   /**
    * 补记痕迹（frontmatter `backfilled: true`）：这条是从过去某天**补**回来的
    * （`service.create(content, tags, at)` 传了 `at`）。老文件没有这个字段 = false。
@@ -121,13 +125,6 @@ export interface MomoEntry {
   scheduled: boolean
   /** 标签全集 = 正文行内 #标签 ∪ frontmatter tags（去重） */
   tags: string[]
-  /**
-   * 地点（frontmatter `locations`，F1 一期）：归一后的字符串数组（口径见
-   * momo/locations/locations.ts 的 normalizeLocations）。与 tags 的分工：
-   * tags 有行内形态（#标签），**locations 只活在 frontmatter**——读写都只动它。
-   * 老文件没有这个字段 = 空数组；流氓数据（非数组 / 超长 / 超量）在读取时已被归一。
-   */
-  locations: string[]
   /** 正文 Markdown（轻渲染用；每次事件现读，不入 data.json） */
   content: string
   /**
@@ -160,27 +157,6 @@ export interface RemoveTagsResult {
   /** 实际改写并落盘的文件数 */
   updated: number
   /** 一个待移除标签都没有、无需改动而跳过的文件数 */
-  skipped: number
-  /** 读取 / 写入失败的文件数（串行执行，单条失败不中断） */
-  failed: number
-}
-
-/** 批量添加地点的结果计数（service.addLocations → caps.addLocations → 汇总提示）。
- *  与 AddTagsResult 同构：locations 只写 frontmatter，没有「行内并集」那层。 */
-export interface AddLocationsResult {
-  /** 实际改写并落盘的文件数 */
-  updated: number
-  /** 已含全部待加地点、无需改动而跳过的文件数 */
-  skipped: number
-  /** 读取 / 写入失败的文件数（串行执行，单条失败不中断） */
-  failed: number
-}
-
-/** 批量移除地点的结果计数（service.removeLocations → caps.removeLocations → 汇总提示） */
-export interface RemoveLocationsResult {
-  /** 实际改写并落盘的文件数 */
-  updated: number
-  /** 一个待移除地点都没有、无需改动而跳过的文件数 */
   skipped: number
   /** 读取 / 写入失败的文件数（串行执行，单条失败不中断） */
   failed: number
@@ -228,6 +204,8 @@ export interface MomoData {
      * 这一维，与其余筛选维度仍取交集。
      */
     tagMatchMode: TagMatchMode
+    /** 用户保存的命名筛选方案；只存条件快照，不写进任何 Momo 文件。恢复默认不清空。 */
+    savedFilters: SavedFilter[]
     /** 置顶标签（身份键列表，ADR-004）：只影响侧栏展示顺序，不是 Momo 内容 */
     pinned: string[]
     /**
@@ -257,8 +235,6 @@ export interface MomoData {
     sections: SidebarSections
     /** 随机回顾每批条数（1–50，默认 10） */
     reviewCount: number
-    /** 活跃度热力图滚动窗口（1–12 个月，默认 1） */
-    heatmapMonths: number
     /** 统计页时间范围（'all' | '90d' | 'ytd' | 'custom'，默认 'all'）：页面顶部切换，关面板后保持 */
     statsRange: StatsRange
     /** 自定义范围起点（YYYY-MM-DD 本地日期键）；statsRange==='custom' 时生效，否则忽略 */
@@ -296,12 +272,6 @@ export interface MomoData {
     brandName: string
     /** 全部笔记卡片标签位置（v0.7.4）：'meta' = 元信息行右侧（默认）| 'bottom' = 卡片底部 */
     tagPosition: TagPosition
-    /**
-     * 全部笔记卡片**地点标签**位置（2026-10-01 从 tagPosition 拆出，用户要求
-     * 「标签位置分成标签位置和地点位置」）：只作用于本条的 locations 地点 pill，
-     * 与上面的正常 #标签（tagPosition）互不影响。取值空间同 TagPosition。
-     */
-    locPosition: LocationPosition
     /** 正文字号（px，v0.9.12 起连续滑杆；此前是三档 UiScale）：只缩放卡片阅读区的正文，
      *  标签按固定偏移从它折算（styles.src 的 .momo-app 块）。合法区间 CARD_FONT_SIZE */
     cardFontSize: number
@@ -318,18 +288,27 @@ export interface MomoData {
     showCharCount: boolean
     /**
      * 卡片元信息行右上角那排操作按钮的显隐（v0.9.22，用户要求「加标签、复制正文、
-     * 删除都可以在配置页面开启和关闭」）：三个布尔，**默认全开** = 升级前写死的行为，
-     * 旧 data.json 无这三个键 → 回默认（升级后按钮逐像素不变）。
+     * 删除都可以在配置页面开启和关闭」）：四个布尔，**默认全开** = 升级前写死的行为，
+     * 旧 data.json 无这些键 → 回默认（升级后按钮逐像素不变）。
      *
      * 同属视图偏好（ADR-003）：只决定按钮出不出现，不改变能力本身——
-     * 加标签 / 删除在多选批量条里仍有入口，单条入口消失不影响批量；
-     * **复制没有第二个入口**（正文在文件里，手动选也行），关掉即从卡片上消失。
-     * 只读态那枚「在 Obsidian 中打开」**不受这里管**：它是 prefs.readOnly
-     * 开启后唯一的打开入口，关掉等于把用户锁在面板外。
+     * 加标签 / 删除在多选批量条里仍有入口；**复制与分享没有第二个入口**，
+     * 关掉即从卡片上消失。只读态那枚「在 Obsidian 中打开」**不受这里管**：它是
+     * prefs.readOnly 开启后唯一的打开入口，关掉等于把用户锁在面板外。
      */
     showCardCopy: boolean
     showCardTag: boolean
     showCardDelete: boolean
+    showCardShare: boolean
+    /** 卡片标记颜色按钮（2026-12-07）：默认 true。关掉后卡片操作行不再出现调色盘。 */
+    showCardColor: boolean
+    /**
+     * 分享图片的内容开关（2026-12-07 用户要求）：文字固定保留，只决定本机导出的
+     * PNG 带不带标签 / 日期，**不改卡片本体**，也不改变卡片现有的 tagPosition /
+     * cardStamp / showCharCount 设置。标签 / 日期默认关闭；落盘只为「下次分享
+     * 记住上次的选择」，属于分享弹层的视图偏好。
+     */
+    shareContent: CardShareContent
     /** 切密度意图期的正文预热比例（v0.9.14 起可配，默认 'half' = v0.9.13 写死的行为）：
      *  悬停顶栏视图分段时提前渲染可见列表前这么多比例的正文。off = 不预热 */
     warmRatio: WarmRatio
@@ -344,7 +323,7 @@ export interface MomoData {
      * 空清单 = 只用 brandIcon 那枚预设形状；点任一预设形状**不清这张清单**
      * （这正是这一轮修的反馈：传了图再点别的形状，图不该消失——点回哪张图格子
      * 就切回哪张）。
-     * **「恢复默认」也不清这张清单**（BUG-88）：清单与 locCoords / pinnedNotes
+     * **「恢复默认」也不清这张清单**（BUG-88）：清单与 pinnedNotes
      * 同属用户数据，`PREFS_DEFAULTS` 刻意不收这个键——清掉引用之后界面上再无
      * 入口把图加回来，等于替用户删了图标。要删逐张点格子角上的 ×。
      */
@@ -355,70 +334,6 @@ export interface MomoData {
      * （回退到清单里最新的那一张，没有就回空串）。
      */
     brandIconImage: string
-    /**
-     * 用户手填的地点坐标（F7 星球视图，v0.9.25）：地点名 → [纬度, 经度]（两位
-     * 小数，北正东正）。设置页「地点」卡里填，**压过内置字典**（BUILTIN_LOC_COORDS，
-     * 见 locations/locCoords.ts）——那是明确的一次覆盖，不是缓存。
-     *
-     * 属于**用户数据**而不是视图偏好（ADR-003 之外）：内置字典命中即上球，手填
-     * 只为「家」这类自定义地点；所以恢复默认刻意不清它（同 pinnedNotes
-     * 一类的用户 curation），要清得在设置页逐项删。
-     *
-     * 旧 data.json 无此键 → 空映射（无手填，只有内置字典）。
-     */
-    locCoords: Record<string, LatLon>
-    /**
-     * 新建 Momo 时在 frontmatter 里带上空 `locations: []`（v0.9.28，用户要求
-     * 「写点什么打开的模板里应该有 locations」）：与 `tags: []` 并排的一行，
-     * 在 Obsidian 属性面板里点开就能直接填地点。
-     *
-     * 开（**默认**）= 每篇新笔记（写点什么 / 发布 / 补记三条 create 路）都带这行；
-     * 关 = 与 v0.9.27 之前逐字节一致，只有真用过地点的笔记才有 `locations` 键
-     * （`removeLocations` 清空时按 removeTags 同口径**保留空数组键**，见 service/index.ts）。
-     *
-     * 只改**新建那一刻**：老笔记一个字节都不动。读侧 `locationsOf` 对缺省与空数组
-     * 一视同仁（都算「没有地点」），所以开与关对列表 / 地点分组流 / 统计没有可感知
-     * 差异——它决定的是新笔记 frontmatter 的第一眼长相。默认值与口径见 prefs.ts 的
-     * DEFAULT_NEW_NOTE_LOCATIONS，设置页开关在「地点」卡（docs/design/reference/settings.md）。
-     */
-    newNoteLocations: boolean
-    /**
-     * 用户手填的地点大洲 / 国家（v0.9.30「地点名前加大洲和国家」）：地点名 →
-     * [大洲, 国家]。设置页「地点」卡里填，**压过内置字典**（BUILTIN_LOC_REGIONS，
-     * 见 locations/locRegions.ts）——与 locCoords 同一条规矩：明确的一次覆盖，不是缓存。
-     *
-     * 属于**用户数据**（同 locCoords / pinnedNotes 一类的 curation）：「全部恢复
-     * 默认」刻意不清它，要清在设置页逐项删。旧 data.json 无此键 → 空映射
-     * （只有内置字典）。
-     */
-    locRegions: Record<string, LocRegion>
-    /**
-     * 地点分组流显示 / 分组到哪一级（v0.9.30，默认 `name` = 大洲 · 国家 · 地点名
-     * 全显）：一个旋钮同时管组头写什么、分组按什么并。三档与退化口径见 prefs.ts
-     * 的 LocLevel，设置页分段在「地点」卡（docs/design/reference/settings.md）。
-     */
-    locLevel: LocLevel
-    /**
-     * 侧栏「全部地点」树的展开方式（2026-10-01，用户要求「在设置里添加配置，
-     * 有两种：全展开不画展开按钮 / 可以展开和折叠」，默认值取了前者）：
-     * `all` = 三级一次铺开、一颗 twisty 都不画（默认）；`fold` = 有子级的节点
-     * 行首带一颗 twisty，默认态仍是全展开。两档与取舍见 prefs.ts 的
-     * LocTreeExpand，设置页分段在「地点」卡（docs/design/reference/settings.md）。
-     *
-     * 与同卡的 `locLevel` / 标题行漏斗的 `locTreeLevels` 都不同：那两个管
-     * 「显示到哪一级」，这个只管「能不能收」，连一级的可见性默认值都不动。
-     */
-    locTreeExpand: LocTreeExpand
-    /**
-     * 星球外观（2026-10-05，用户「一个夜地球和一个日地球」）：`night`（默认）=
-     * Black Marble 夜灯贴图 + 球面暗示光照；`day` = globe.html 那套日地球 +
-     * globe.html 的 ambient/key/边缘光配方。两档共用同一套渲染器，只差贴图与
-     * 光照函数。两档的取舍与参数见 prefs.ts 的 GlobeEarth。
-     *
-     * 旧 data.json 无此键 → 读侧回 `night`，升级后球逐像素不变（夜地球正是插件
-     * 一直在画的那颗）。
-     */
-    globeEarth: GlobeEarth
     /**
      * 语义图标覆写表（v0.9.36「每个图标可配置」）：语义图标名 → Lucide 库 id，
      * **稀疏**——表里没有的键 = 用 Momo 原形（momo/icons/icons.ts 的 PATHS）。

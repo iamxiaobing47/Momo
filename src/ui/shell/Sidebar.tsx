@@ -3,7 +3,6 @@ import { useShallow } from 'zustand/react/shallow'
 import { dayOf, useUi } from '../store'
 import { tagKey } from '../../momo/tags'
 import { tagTreeOf } from '../../momo/tags'
-import type { LocTreeNode } from '../../momo/locations'
 import { copy } from '../../momo/i18n'
 import { Icon, PanelToggleIcon } from '../shared/icons'
 import { Composer } from './Composer'
@@ -18,14 +17,11 @@ import {
 /**
  * 侧栏（版面照 v0.5 设计稿）：
  * 品牌（mark + Momo）+ 侧栏开关（v0.9.37 从顶栏搬来）+ 发布框 + 速览三格 + 活跃度 +
- * 菜单 + 全部地点（常驻）+ 全部标签（行式树）+ 页脚。
+ * 菜单 + 全部标签（行式树）+ 页脚。
  *
  * 自管订阅：品牌名 / 图标、功能显隐、速览三格的两个派生数（标签键数、记录天数）、
  * 标签树——这些都是「侧栏自己的事」，从 App 传十五个 prop 进来不如自己订。
  *（AGENTS.md §5：各组件只订自己渲染要用的字段，App 因此只剩版面需要的几个。）
- * **地点树例外**（v0.9.31 ④）：它由 App 的派生链产出（buildLocTree，从**全库**
- * entries 建，见 useListDerivations），经 props 传进来——侧栏自己再建一份就会
- * 和别处的计数对不上。
  *
  * 菜单项与可开关区块已注册表驱动（组件热插拔样板）：R7 起合成**一张**
  * SIDEBAR_SLOTS 表（nav 项与 section 块按序混排），本文件只剩三件事：
@@ -35,12 +31,9 @@ import {
 export const Sidebar = memo(function Sidebar({
   mode,
   onMode,
-  locTree,
 }: {
   mode: MainMode
   onMode: (mode: MainMode) => void
-  /** 地点层级树（App 派生，v0.9.31 ④ 侧栏「全部地点」区块） */
-  locTree: readonly LocTreeNode[]
 }) {
   // 品牌区（v0.7.4）：左上角图标与名称可配；v0.9.37 起侧栏开关也住这一区，
   // 故一并订 sidebar（按钮两态）与 setPrefs（点它开合）。
@@ -71,15 +64,14 @@ export const Sidebar = memo(function Sidebar({
   }, [entries])
 
   // 注册表的渲染入参：派生数在这里折算一次（同 entries 引用不重算），
-  // 区块表只管渲染（AGENTS.md §4.2）。locTree 来自 props（App 派生，见文件头）。
+  // 区块表只管渲染（AGENTS.md §4.2）。
   // entries 本体也传下去（标签树的逐条目筛选要它，BUG-110c）——依赖列 entries
   // 而非 entries.length：筛选认的是数组引用，同长度换一批条目也得重算。
   const sectionData = useMemo<SidebarSectionData>(
-    () => ({ notes: entries.length, tags: statTags, days: statDays, tagTree, locTree, entries }),
-    [entries, statTags, statDays, tagTree, locTree],
+    () => ({ notes: entries.length, tags: statTags, days: statDays, tagTree, entries }),
+    [entries, statTags, statDays, tagTree],
   )
-  // R7：一张表按序过滤（门控在条目里：nav 的 section 开关 / section 的 id 开关；
-  // 2026-10-01 晚起「全部地点」树常驻，模式门控 `modes` 随之删除）
+  // R7：一张表按序过滤（门控在条目里：nav 的 section 开关 / section 的 id 开关）
   const slots = useMemo(
     () =>
       SIDEBAR_SLOTS.filter((s) => {
@@ -89,8 +81,7 @@ export const Sidebar = memo(function Sidebar({
     [sections],
   )
   // 连续的 nav 条目收成一段（包 <nav className="momo-menu">），其余各自成段——
-  // 分隔线与菜单是版面的固定结构，夹在速览 / 活跃度（菜单上）与「全部地点」树 /
-  // 标签树（菜单下）之间。
+  // 分隔线与菜单是版面的固定结构，夹在速览 / 活跃度（菜单上）与标签树（菜单下）之间。
   //
   // BUG-133e①：区块按 `afterNav` **真正归位**——菜单上方 = `section && !afterNav`，
   // 菜单下方 = `section && afterNav`，nav 项排在中间收成一段。旧实现只按 kind 分段、

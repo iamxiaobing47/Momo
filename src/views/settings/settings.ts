@@ -1,4 +1,4 @@
-import { Notice, Plugin, PluginSettingTab, type App } from 'obsidian'
+import { Notice, Plugin, PluginSettingTab, type App, type SettingDefinitionItem } from 'obsidian'
 import type { MomoService } from '../../momo/service'
 import { deferredRun, errMsg, type DeferredRun } from '../../momo/core'
 import { useUi } from '../../ui/store'
@@ -32,10 +32,10 @@ import * as field from './fields'
 // 取值的唯一真源是设计稿（Ardot「Momo 配置页重设计」帧 ①）与 styles.css 的令牌，
 // 不在本文件里新造任何色值 / 字号 / 圆角。
 //
-// 拆分：本文件只剩**编排**（display() 把整套自建 UI——页头 + 横向 tab + 七个分页的
+// 拆分：本文件只剩**编排**（display() 把整套自建 UI——页头 + 横向 tab + 八个分页的
 // 卡片——跑一遍），具体的行与控件在各 Tab 文件里：
 //   sections.ts 分页定义与默认值 · dom.ts DOM 基建 · fields.ts 控件库
-//   PathsTab / LookTab / PanelTab / ReviewTab / StatsTab / LocTab / TagsTab 各一页
+//   PathsTab / LookTab / CardTab / PanelTab / ReviewTab / StatsTab / TagsTab 各一页
 //
 // BUG-236（Obsidian 1.13.0 声明式设置 API）曾把入口换成 `getSettingDefinitions()`：
 // 自建 UI 住 `SettingDefinitionPage.page` 工厂（MomoSectionPage），`display()` 整块删除。
@@ -302,9 +302,18 @@ export class MomoSettingTab extends PluginSettingTab {
   }
 
   /**
+   * 固定走经典 `display()`。Obsidian 1.15 的 `PluginSettingTab` 基类开始提供
+   * 默认声明式定义；不覆盖这个方法时 `settingItems` 非空，宿主会跳过 `display()`，
+   * 自建设置页整页不渲染（本机 1.15.1 实测只剩插件说明与启用开关）。
+   */
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return []
+  }
+
+  /**
    * 旧入口（2026-10-14 用户裁决：回到经典 API）。Obsidian 1.13.7 的
    * `SettingTab.renderTab()` 是 `settingItems.length > 0 ? 渲染声明式页列表 : display()`
-   * ——本类**不再**实现 `getSettingDefinitions()`（`settingItems` 恒为空），所以点
+   * ——本类的 `getSettingDefinitions()` 固定返回空数组（`settingItems` 恒为空），所以点
    * 设置侧栏的「Momo」**直接**进设置页，中间没有那层页列表；「在哪一页」由页内
    * 横向 tab 说（见 buildSection 的 nav）。
    *
@@ -350,7 +359,7 @@ export class MomoSettingTab extends PluginSettingTab {
 
   /**
    * 把整套自建 UI 画进 target.containerEl（display() 的唯一实现）。含**横向 tab
-   * 导航**：页头 → nav（七个 chip）→ 内容列（七个分页的卡片一次建全，paintTab 按
+   * 导航**：页头 → nav（八个 chip）→ 内容列（八个分页的卡片一次建全，paintTab 按
    * activeSection 切 is-active）。「当前在哪一页」由 tab 上的 activeSection 说，
    * 关掉设置弹窗再开停在上次那一页。
    *
@@ -519,7 +528,7 @@ export class MomoSettingTab extends PluginSettingTab {
     containerEl.append(head)
 
     // ======================= 分页导航（2026-10-14 恢复横向 Tab 页）=======================
-    // 七个区段是**分页**，不是一张长页面的锚点：同一时刻只有一个区段可见。
+    // 八个区段是**分页**，不是一张长页面的锚点：同一时刻只有一个区段可见。
     // 视觉上是**分段轨道**（与页内 .momo-set-seg 同一套选中语言）：nav 是贴顶的
     // 横条，chips 装进里面的轨道 wrapper——结构上只多这一层，选中态由 paintTab
     // 打 `is-on`（卡片那侧打 `is-active`，见 010-cards.css 的基础规则注释）。
@@ -558,7 +567,7 @@ export class MomoSettingTab extends PluginSettingTab {
 
     /** 切分页：先把当前页还没静默够的输入结算掉再切——别让用户已经离开的那一页
      *  在背地里慢半拍落盘（目录类还会顺带触发一次全库重读）。只切显隐、不重建 DOM：
-     *  七个分页的卡片在 display() 里一次建全，切页零成本（也因此切页不重跑各 tab
+     *  八个分页的卡片在 display() 里一次建全，切页零成本（也因此切页不重跑各 tab
      *  的异步链——图标扫描 / 字体包状态这类开页时跑一次的活儿）。 */
     const switchTab = (id: SectionId): void => {
       if (id === this.activeSection) return
@@ -653,7 +662,7 @@ export class MomoSettingTab extends PluginSettingTab {
       return ctrl
     }
 
-    // 七个分页的建造函数共享这一份上下文（含 host：改停靠侧要搬面板）
+    // 八个分页的建造函数共享这一份上下文（含 host：改停靠侧要搬面板）
     const ctx: SettingsCtx = {
       host: this.host,
       service,
@@ -727,7 +736,7 @@ export class MomoSettingTab extends PluginSettingTab {
     ctx.onPrefChange(syncHead)
 
     // ======================= 分页建造（横向 tab 切显隐，不重建 DOM）=======================
-    // 七个分页的卡片一次建全（顺序 = SECTION_TABS 声明序 = tab 条顺序），paintTab
+    // 八个分页的卡片一次建全（顺序 = SECTION_TABS 声明序 = tab 条顺序），paintTab
     // 按 activeSection 切 is-active。切页因此零成本，也不重跑各 tab 开页时跑一次
     // 的异步链（图标扫描 / 字体包状态）。
     for (const tab of visibleTabs) tab.build(ctx)

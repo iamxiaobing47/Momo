@@ -52,10 +52,7 @@ export interface FeatureDef {
  */
 export const FEATURES = [
   { id: 'notes', premium: false, slots: { command: 'open-Momo', settingsTab: 'momo-set-paths', cardAction: true } },
-  // 地点（F1：2026-10-01 晚页面撤除，成了全部笔记的一个筛选维度 + 两档视图）：
-  // 侧栏「全部地点」树有自己的开关（sections.locations ⇒ 这里登记 sidebarSection），
-  // 视图分段那两颗图标跟着列表模式走、没有独立开关；设置项落在设置页「地点」tab。
-  { id: 'location', premium: false, slots: { sidebarSection: 'locations', settingsTab: 'momo-set-loc' } },
+  { id: 'card.shareImage', premium: false, slots: { cardAction: true } },
   { id: 'quickStats', premium: false, slots: { sidebarSection: 'quickStats', settingsTab: 'momo-set-panel' } },
   { id: 'heatmap', premium: false, slots: { sidebarSection: 'heatmap', settingsTab: 'momo-set-panel' } },
   // 标签：侧栏标签区（可关）+ 设置页自己的「标签」页（失效标签体检与修复）。

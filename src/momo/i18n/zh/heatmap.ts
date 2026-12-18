@@ -6,11 +6,17 @@ export const heatmap = {
   /** 侧栏区块标题 */
   title: '活跃度',
   /**
-   * 侧栏副标题：`最近 3 个月`。1 个月时写 `当前月份`——窗口铺满的是整个当月
-   * （2026-10-09 用户要求「选 1 个月就完整展示当月的格子」），「最近 1 个月」
-   * 读起来像只有一段残月，与屏幕上那一整张月份格子对不上。
+   * 侧栏副标题：未选历史月时写 `当前月份`；选了历史月后只写终点年月。
+   * 热力图 2026-12-07 起固定单月窗口（月份由切换 dialog 自选），不再有
+   * 「最近 N 个月」的说法。
    */
-  range: (months: number): string => (months === 1 ? '当前月份' : `最近 ${months} 个月`),
+  range: (end?: string): string => end ?? '当前月份',
+  /** 右侧月份按钮与月份切换 dialog 的无障碍名 */
+  switchMonth: '切换活跃度月份',
+  /** 右侧月份按钮：把当前显示范围念进无障碍名 */
+  monthButton: (current: string): string => `切换活跃度月份：${current}`,
+  /** 月份 dialog 底栏：回到跟随本月的滚动窗口 */
+  currentMonth: '本月',
   /** 统计页卡片标题 */
   calendarTitle: '活跃度日历',
   prevYear: '上一年',

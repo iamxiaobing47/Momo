@@ -48,7 +48,7 @@ export interface PopRowProps {
   /**
    * 无障碍名。默认不传 = 浏览器把「label + stat」两段文字念出来；右列是**裸数字**
    * （`12` / `+3` / `已含`）时那句话听着没头没尾，调用方可以给一句完整的名
-   * （地点跳转行给 `copy.location.groupAria`：「北京，12 条」）。
+   * （右列是裸数字时给一句完整的名，例如「北京，12 条」）。
    */
   ariaLabel?: string
   onMouseEnter?: () => void

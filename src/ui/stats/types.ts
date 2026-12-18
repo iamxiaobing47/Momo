@@ -23,10 +23,7 @@ export interface TrendBarPoint {
  * 下钻（v0.7.0 用户要求「能点击跳转到全部笔记进行筛选的都尽可能做到」）：
  * 统计数字从此不只是展示——点一下带着对应的筛选跳回全部笔记，看到底是哪些 Momo
  * 算出了这个数。所有筛选维度与列表既有口径同源（小时 / 星期 / 字数 / 标签个数 /
- * 回顾记录 / 日期 / 标签 / 地点），在筛选条里各是一枚可移除的胶囊，条件之间取交集。
- *
- * v0.9.33 的地点维度一开始是唯一的例外（跳地点模式）；2026-10-01 晚地点模式撤除后
- * 它也回到这条主路：`filterByLocation` = 回全部笔记 + 把该地点设成唯一地点筛选。
+ * 回顾记录 / 日期 / 标签），在筛选条里各是一枚可移除的胶囊，条件之间取交集。
  */
 export interface StatsDrill {
   filterByTag: (key: string) => void
@@ -38,5 +35,4 @@ export interface StatsDrill {
   filterByTagCount: (min: number, max: number) => void
   /** v0.9.37 起四档（新增近 7 / 近 30 天两个时间窗） */
   filterByReviewed: (which: ReviewedFilter) => void
-  filterByLocation: (loc: string) => void
 }

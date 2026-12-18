@@ -84,7 +84,6 @@ export function StatsPage() {
   const brandName = useUi((s) => s.brandName)
   const reviewSeen = useUi((s) => s.reviewSeen)
   // v0.7.0 下钻动作：点统计数字带着筛选跳回全部笔记
-  // v0.9.33：地点维度也走这条（2026-10-01 晚起——filterByLocation 回列表 + 地点筛选）
   const drill: StatsDrill = useUi(
     useShallow((s) => ({
       filterByTag: s.filterByTag,
@@ -95,24 +94,19 @@ export function StatsPage() {
       filterByLength: s.filterByLength,
       filterByTagCount: s.filterByTagCount,
       filterByReviewed: s.filterByReviewed,
-      filterByLocation: s.filterByLocation,
     })),
   )
   // v0.7.4 最长笔记的「打开这一条」（M3）：与 Review.tsx 同一取法，caps 由 views 层注入
   // 2026-10-01：最长笔记改用主页面上那张真卡片（见 ContentCards 的 RecordsCard），
   // 「打开」由卡片自己的正文点击负责——它自己订 caps，这里不再往下递。
-  // v0.9.33：用户手填的地点归属（prefs.locRegions，压过内置字典）递进 computeStats
-  // ——统计页的「国家 / 大洲」与侧栏地点树、分组流必须同一把尺子
-  const locRegions = useUi((s) => s.locRegions)
   // D-12：「今天」必须是**会翻页**的依赖。旧写法把 `new Date()` 写进 memo 内部、
   // 依赖里没有今天这一项——面板开着跨过周一零点 / 月末 / 年初，「本周节奏」格下钻
   // 打到的还是上一周的日期集，统计口径也停在旧的今天。useTodayKey 到次日零点
   // 自动翻页（见 src/ui/hooks/useTodayKey.ts）。
   const today = useTodayKey()
   const stats = useMemo(
-    () =>
-      computeStats(entries, parseDay(today), statsRange, { from: statsCustomFrom, to: statsCustomTo }, locRegions),
-    [entries, statsRange, statsCustomFrom, statsCustomTo, today, locRegions],
+    () => computeStats(entries, parseDay(today), statsRange, { from: statsCustomFrom, to: statsCustomTo }),
+    [entries, statsRange, statsCustomFrom, statsCustomTo, today],
   )
   // BUG-111c：「最久未回顾」是全页唯一**依赖当前日期**却没吃 useTodayKey 的派生值——
   // 上面那条 memo 的教训（D-12）它没吃到：`computeReviewCoverage` 的 now 省略了、

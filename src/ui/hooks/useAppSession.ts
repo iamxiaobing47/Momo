@@ -1,7 +1,7 @@
 // App 的**多选会话**（R5 骨架拆分，原 App.tsx 的 enterSelectMode / exitSelectMode /
 // deleteSelected / goMode + 两条会话态 effect）。动作全部是调 store——selectMode /
-// selected / 两个地点弹层都住 store（selection.ts / location.ts），这里不持有任何
-// 选择态本地副本（v0.9.10 那次迁移的结论）。
+// selected / 弹层都住 store（selection.ts），这里不持有任何选择态本地副本
+// （v0.9.10 那次迁移的结论）。
 import { useCallback, useEffect, useState } from 'react'
 import type { RefObject } from 'react'
 import { useUi } from '../store'
@@ -17,10 +17,7 @@ import { scrollAppToTop } from '../app/AppShell'
 let mountedApps = 0
 
 /** 本 hook 用到的 store 动作（App 的 actions useShallow 组直接传进来，引用恒定） */
-type SessionActions = Pick<
-  UiState,
-  'setMode' | 'setSelectMode' | 'setSelected' | 'closeTagPicker' | 'closeLocPicker' | 'closeLocEditor'
->
+type SessionActions = Pick<UiState, 'setMode' | 'setSelectMode' | 'setSelected' | 'closeTagPicker'>
 
 export interface AppSession {
   enterSelectMode: () => void
@@ -35,7 +32,7 @@ export function useAppSession(
   appRef: RefObject<HTMLDivElement | null>,
   actions: SessionActions,
 ): AppSession {
-  const { setMode, setSelectMode, setSelected, closeTagPicker, closeLocPicker, closeLocEditor } = actions
+  const { setMode, setSelectMode, setSelected, closeTagPicker } = actions
 
   /** 进多选：**留在当前模式**（列表 / 回顾 / 地点都支持多选，见 selectableModes.ts），
    *  选中集从空开始。落在不支持多选的模式（统计 / 回收站）才回 list。
@@ -45,21 +42,18 @@ export function useAppSession(
     setSelectMode(true)
   }, [mode, setMode, setSelectMode])
 
-  /** 出多选：退出即清空选中集（action 内已含），顺带收起批量标签弹层与批量地点弹层 */
+  /** 出多选：退出即清空选中集（action 内已含），顺带收起批量标签弹层 */
   const exitSelectMode = useCallback(() => {
     setSelectMode(false)
     closeTagPicker()
-    closeLocPicker()
-  }, [setSelectMode, closeTagPicker, closeLocPicker])
+  }, [setSelectMode, closeTagPicker])
 
   /**
    * 多选会话态的**卸载复位**（v0.9.10）：selectMode / selected / tagPicker 现在住
    * store，而 store 是插件级单例、活得比面板久。旧实现它们是 App 的 useState，
    * 「重新挂载自然复位」——这里补一条等价语义，否则关掉面板再打开会接着上次的
    * 多选态 / 选中集 / 弹层（面板都已不存在，选中集没有意义）。
-   * setSelectMode(false) 内含清空选中集，另补 closeTagPicker / 两个地点弹层。
-   * 地点弹层（F3/F4）同样是会话态：locEditor 还带着「相对 .momo-app」的落点，
-   * 下次打开面板时那颗 .momo-app 都是新的，留着必错位。
+   * setSelectMode(false) 内含清空选中集，另补 closeTagPicker。
    */
   useEffect(() => {
     mountedApps += 1
@@ -71,22 +65,16 @@ export function useAppSession(
       if (mountedApps > 0) return
       setSelectMode(false)
       closeTagPicker()
-      closeLocPicker()
-      closeLocEditor()
     }
-  }, [setSelectMode, closeTagPicker, closeLocPicker, closeLocEditor])
+  }, [setSelectMode, closeTagPicker])
 
   // 离开支持多选的视图（回收站）时收起弹层（选中集本身保留，与既有行为一致）；
   // 列表与回顾都支持多选（UI-9），弹层在两者之间切换时保留。
-  // 两个地点弹层一并收：单卡编辑弹层挂在顶栏锚点上，回收站的顶栏那套控件
-  // 不认它；批量地点弹层跟着批量条走，回收站没有批量条。
   useEffect(() => {
     if (mode === 'trash') {
       closeTagPicker()
-      closeLocPicker()
-      closeLocEditor()
     }
-  }, [mode, closeTagPicker, closeLocPicker, closeLocEditor])
+  }, [mode, closeTagPicker])
 
   /** 批量删除进行中：防重复提交（再点一次会对已删路径空转并误报失败） */
   const [deleting, setDeleting] = useState(false)
@@ -115,8 +103,8 @@ export function useAppSession(
   }
 
   /** 切模式：**引用必须稳定**（useCallback，BUG-64）——App 因搜索框本地 state 每击键
-   *  重渲，onMode 每逢新引用就击穿 memo(Sidebar)，整个侧栏（含无 memo 的 LocTreeSection）
-   *  白渲。依赖照实写：切换目标变不了它，同文件 enterSelectMode / exitSelectMode 同款。
+   *  重渲，onMode 每逢新引用就击穿 memo(Sidebar)，整个侧栏白渲。依赖照实写：切换目标
+   *  变不了它，同文件 enterSelectMode / exitSelectMode 同款。
    *
    *  BUG-136b：**不把「点亮的模式项再点一次」当回家**。旧实现是
    *  `mode === m && m !== 'list' ? 'list' : m`——一个藏在切模式动作里的 toggle。
@@ -128,11 +116,8 @@ export function useAppSession(
   const goMode = useCallback(
     (m: MainMode): void => {
       // 切走模式即退出多选并清空选中集（setSelectMode(false) 内含清空），弹层一并收起。
-      // 批量地点弹层也要收（BUG-03）：它住 store、活得比面板久，不收的话下一轮多选
-      // 会把它连着**旧选中集快照**直接弹开，应用会把地点写到本轮没勾选的笔记上。
       setSelectMode(false)
       closeTagPicker()
-      closeLocPicker()
       setMode(m)
       // v0.9.4「回全部笔记 = 完整回家」：落地模式是「全部笔记」时，把侧栏与主区的
       // 滚动位置一并送回最上（用户原话：「点击左上角的图标和名字……左侧边栏，
@@ -141,7 +126,7 @@ export function useAppSession(
       // 随机回顾 / 统计 / 回收站不是「回家」，滚动位置保持原样。
       if (m === 'list') scrollAppToTop(appRef.current)
     },
-    [setMode, setSelectMode, closeTagPicker, closeLocPicker, appRef],
+    [setMode, setSelectMode, closeTagPicker, appRef],
   )
 
   return { enterSelectMode, exitSelectMode, goMode, deleteSelected, deleting }

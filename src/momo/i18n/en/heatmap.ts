@@ -6,11 +6,17 @@ export const heatmap = {
   /** Sidebar section title */
   title: 'Activity',
   /**
-   * Sidebar subtitle: `Last 3 months`. With months === 1 it reads `Current month` —
-   * the window covers the whole current month, so "Last 1 month" (a partial stub of
-   * a month) no longer matches what is on screen.
+   * Sidebar subtitle: `Current month` when following today; a picked historical month
+   * shows its year and month. Since 2026-12-07 the heatmap is a fixed single-month
+   * window (the month comes from the switch dialog), so there is no "Last N months".
    */
-  range: (months: number): string => (months === 1 ? 'Current month' : `Last ${months} months`),
+  range: (end?: string): string => end ?? 'Current month',
+  /** Accessible name for the month button and its dialog */
+  switchMonth: 'Switch activity month',
+  /** Month button accessible name, including the visible range */
+  monthButton: (current: string): string => `Switch activity month: ${current}`,
+  /** Dialog footer: return to the rolling window that follows the current month */
+  currentMonth: 'This month',
   /** Stats page card title */
   calendarTitle: 'Activity calendar',
   prevYear: 'Previous year',

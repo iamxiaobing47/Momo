@@ -1,0 +1,48 @@
+/* ---- 卡片图片分享的离屏导出宿主 ---- */
+
+/* 复用 .momo-app 的令牌与卡片选择器，但把面板布局全部覆盖成一张静态画布。 */
+.momo-app.momo-share-export {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 720px;
+  height: auto;
+  margin: 0;
+  padding: 16px;
+  overflow: visible;
+  container-type: normal;
+  box-sizing: border-box;
+  background: var(--momo-page);
+  color: var(--momo-ink);
+  font-family: var(--momo-sans);
+  pointer-events: none;
+}
+
+.momo-share-export .momo-card {
+  margin: 0;
+  cursor: default;
+}
+
+/* 净化时先摘掉源卡片的内联几何 / 状态，再由导出宿主统一接管。 */
+.momo-share-export .momo-card.momo-share-card-normalized {
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  transform: none;
+  filter: none;
+  opacity: 1;
+  box-shadow: var(--momo-shadow-float);
+  cursor: default;
+}
+
+.momo-share-export .momo-share-media-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border-radius: var(--momo-r-4);
+  background: var(--momo-surface-2);
+  color: var(--momo-ink-3);
+  font-size: var(--momo-fs-3);
+}

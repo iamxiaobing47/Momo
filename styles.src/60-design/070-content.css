@@ -31,9 +31,7 @@
 }
 
 .momo-content > .momo-group,
-.momo-content > .momo-flow,
-.momo-content > .momo-loc-flow,
-.momo-content > .momo-globe {
+.momo-content > .momo-flow {
   width: 860px;
   max-width: 100%;
   margin: 0 auto;

@@ -113,19 +113,6 @@ function mockTags(bottom: boolean, dim: boolean): HTMLElement {
   return mark(row, DIM_CLASS, dim)
 }
 
-/**
- * 预览卡上的**地点标签**行：与 LocationPills 同一套类（momo-loc-pills / momo-loc-pill）+
- * mappin 图标。位置由 prefs.locPosition 决定，与 mockTags 各自独立——改「地点位置」时
- * 眼睛落在地点这一枚上，不会和 #标签 行混在一起。
- */
-function mockLocPills(bottom: boolean, dim: boolean): HTMLElement {
-  const row = h('div', `momo-loc-pills${bottom ? ' momo-loc-pills-bottom' : ''}`)
-  const pill = h('span', 'momo-loc-pill')
-  pill.append(iconSvg('mappin', 12), h('span', '', copy.settingsPage.mock.sample.geo.place))
-  row.append(pill)
-  return mark(row, DIM_CLASS, dim)
-}
-
 /** 场景参数：一句话说清「画哪张卡、亮哪一块」 */
 interface SceneOpts {
   /** 亮哪一块（其余压暗）。缺省 = 整张都亮（尺寸 / 间距那张靠两张卡自己说话） */
@@ -175,8 +162,7 @@ function buildCardScene(ctx: SettingsCtx, o: SceneOpts): HTMLElement {
   }
   // 与 CardMeta 同一条把标签推到右侧的占位（Spacer = .momo-flex1）
   meta.append(h('span', 'momo-flex1'))
-  // 地点标签与 #标签 各按各的位置偏好（CardMeta 里地点在标签之前，这里同序）
-  if (p.locPosition === 'meta') meta.append(mockLocPills(false, off('meta')))
+  // 标签按各自的位置偏好
   if (p.tagPosition === 'meta') meta.append(mockTags(false, off('meta')))
   // 操作行容器先占位（与 CardActions 同一个类），按钮由 paintActions 按门控填。
   // 它是「操作」那块区域：不在焦点里压暗、在焦点里垫亮——与 info / title 同一套语言
@@ -212,34 +198,30 @@ function buildCardScene(ctx: SettingsCtx, o: SceneOpts): HTMLElement {
   bodyEl.append(text)
   card.append(mark(bodyEl, DIM_CLASS, off('body') && !notPromoted))
 
-  // 底部地点标签行 / 底部标签行与各自 meta 行那份是**二选一**（Card.tsx 的裁剪）：
-  // 地点在标签之前，与 meta 行的顺序一致。它们属于「信息行」这块区域——拨到卡片底部
-  // 时，亮的是**底部这一行**而不是 meta 行（同一个 focus，垫同一层 accent 底）：
-  // 「标签排哪一行」改的就是它们排在哪一行。
-  // 两行包进 .momo-card-foot（Card.tsx 同款）：两者都拨到底部时必须**并排一行**，
-  // 不能一上一下叠成两排（用户反馈过的分排问题）。
-  if (p.locPosition === 'bottom' || p.tagPosition === 'bottom') {
+  // 底部标签行与 meta 行那份是**二选一**（Card.tsx 的裁剪）：属于「信息行」这块区域
+  // ——拨到卡片底部时，亮的是**底部这一行**而不是 meta 行（同一个 focus，垫同一层 accent 底）：
+  // 「标签排哪一行」改的就是它排在哪一行。
+  if (p.tagPosition === 'bottom') {
     const foot = h('div', 'momo-card-foot')
-    if (p.locPosition === 'bottom') foot.append(mockLocPills(true, off('meta')))
-    if (p.tagPosition === 'bottom') foot.append(mockTags(true, off('meta')))
+    foot.append(mockTags(true, off('meta')))
     card.append(mark(foot, HL_CLASS, focus === 'meta'))
   }
   return card
 }
 
-/** 操作行的按钮：与 registry/cardActions.tsx 的门控同为准（pencil 只读态 / copy / tag / mappin / trash） */
+/** 操作行的按钮：与 registry/cardActions.tsx 的门控同为准（pencil 只读态 / copy / share / color / tag / trash） */
 function paintActions(host: HTMLElement, ctx: SettingsCtx): void {
   const p = ctx.service.data.prefs
   if (p.readOnly) host.append(actIcon('pencil'))
   if (p.showCardCopy) host.append(actIcon('copy'))
+  if (p.showCardShare) host.append(actIcon('share'))
+  if (p.showCardColor) host.append(actIcon('palette'))
   if (p.showCardTag) host.append(actIcon('tag'))
-  // 设地点那颗常驻（地点是内容，没有开关——见注册表第 ③ 种门控）
-  host.append(actIcon('mappin'))
   if (p.showCardDelete) host.append(actIcon('trash', true))
 }
 
 /** 一枚操作按钮的图标（span 而非 button：预览不接真动作，设置页里不留点了没反应的钮） */
-function actIcon(name: 'pencil' | 'copy' | 'tag' | 'mappin' | 'trash', danger = false): HTMLElement {
+function actIcon(name: 'pencil' | 'copy' | 'share' | 'palette' | 'tag' | 'mappin' | 'trash', danger = false): HTMLElement {
   const el = h('span', `momo-card-act${danger ? ' momo-card-act-danger' : ''}`)
   el.append(iconSvg(name, 14))
   return el
@@ -319,7 +301,7 @@ export function sizeMock(ctx: SettingsCtx): HTMLElement {
   })
 }
 
-/** 界面外观 · 卡片操作：只读态与右上角三枚按钮的显隐 */
+/** 界面外观 · 卡片操作：只读态与右上角四枚按钮的显隐 */
 export function actionsMock(ctx: SettingsCtx): HTMLElement {
   const m = copy.settingsPage.mock.actions
   return mockBlock(ctx, m, (stage) => {
@@ -386,14 +368,3 @@ export function actionsMock(ctx: SettingsCtx): HTMLElement {
 // 也答不出「关掉它统计页少什么」。分组数那句说明归卡头 desc（BUG-105a 起从
 // STATS_GROUPS.length 派生），不受影响。
 // 行为零变化：区块显隐的 chip 与「恢复默认」一行未动，照旧落盘。
-
-// ======================= 地点缩略预览：已删除 =======================
-// 「地点」卡那块分组档位 + 侧栏地点树的缩略（组头写到哪一级、树里画不画展开钮）已于
-// 2026-10-11 按用户要求「去掉地点分组与树的预览面板」整块移除，连带 locMock、字典
-// mock.loc 与 CSS .momo-set-mock-loc*（group / tree / node / twisty / label）。
-// 理由与「整块面板」「统计页」两块同族：它讲的两行指的就是侧栏地点树与地点分组流
-// 本身——用户切回去看一眼就知道，缩略图只是同一件事的第二份表述，而且画出来的树是
-// 假的（真树里每一行都能点、都管筛选）。
-// 行为零变化：locLevel / locTreeExpand 两档偏好照旧落盘、照旧被消费（grouping 流与
-// LocTreeRows 都读它们）；同批按用户要求从设置页去掉的只有「地点分组与显示」那一行。
-

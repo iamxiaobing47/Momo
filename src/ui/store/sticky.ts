@@ -60,9 +60,7 @@ export function sameFilterCriteria(a: MatchedInputs, b: MatchedInputs): boolean 
     a.untaggedOnly === b.untaggedOnly &&
     a.drillPastOnly === b.drillPastOnly &&
     a.filterReviewed === b.filterReviewed &&
-    a.locRegions === b.locRegions &&
     sameList(a.filterTags, b.filterTags) &&
-    sameList(a.filterLocations, b.filterLocations) &&
     sameList(a.filterDates, b.filterDates) &&
     sameList(a.filterHours, b.filterHours) &&
     sameList(a.filterWeekdays, b.filterWeekdays) &&

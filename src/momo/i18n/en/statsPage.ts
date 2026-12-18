@@ -24,9 +24,6 @@ export const statsPage = {
     month: (d: { axis: string; count: number }): string =>
       `All notes · filter: ${d.axis} (${d.count} notes)`,
     tag: (path: string): string => `All notes · filter: #${path}`,
-    /** Locations (v0.9.33; all-notes since 2026-10-01 evening): sets the location
-     *  filter (store's filterByLocation) — same wording as the tag one now */
-    location: (label: string): string => `All notes · filter location: ${label}`,
     tagCountBin: (label: string): string => `All notes · filter: ${label}`,
     /** Tag-count histogram · 0-bin only: the zh source concatenates a noun after the
      *  label, so the zero bin ("No tags") needs its own self-contained string (BUG-13) */
@@ -145,10 +142,6 @@ export const statsPage = {
     newTags: 'New tags · first seen in the last 30 days',
     coldTags: 'Cold tags · untouched for 90+ days',
     attachmentTrend: 'Attachment trend',
-    continentCoverage: 'Entries by continent',
-    newLocs: 'New places · first visit in the last 30 days',
-    coldLocs: 'Cold places · no visit in 90+ days',
-    recentLocs: 'Recently visited',
   },
 
   /** Card titles (shared verbatim with the settings section-toggle list) */
@@ -163,10 +156,6 @@ export const statsPage = {
     records: 'Longest notes',
     review: 'Review',
     attachments: 'Attachments',
-    locScale: 'Footprint',
-    locRank: 'Top locations',
-    locDist: 'Locations per note',
-    locLifecycle: 'Location lifecycle',
   },
 
   /** Tag lifecycle card */
@@ -198,37 +187,6 @@ export const statsPage = {
     coverage: 'Coverage',
   },
 
-
-  /** ⑤ Locations group (v0.9.33): footprint / top locations / locations per note / lifecycle */
-  loc: {
-    /** Shared empty footnote: no locations at all in range */
-    empty: 'No locations yet',
-    /** Footprint card scalar rows */
-    scale: {
-      locCount: 'Distinct locations',
-      country: 'Countries',
-      continent: 'Continents',
-      avgLocs: 'Locations per note',
-      /** Count + ratio assembled by the caller (`3 notes · 75%`) */
-      noLoc: (d: { count: number; ratio: string }): string => `No location (${d.count} notes · ${d.ratio})`,
-    },
-    /** Top-locations card: row value */
-    rankValue: (count: number): string => `${count} notes`,
-    /** Location lifecycle card */
-    life: {
-      newNone: 'No new places in these 30 days',
-      coldNone: 'Visited within 90 days; no cold places',
-      recentNone: 'No locations yet',
-      /** `3 notes · 45 days since last visit` */
-      coldValue: (d: { count: number; days: number }): string =>
-        `${d.count} notes · ${d.days} days since last visit`,
-      singleVisit: 'One-off locations',
-      /** `2 / 8 (25%)` */
-      singleVisitValue: (d: { count: number; total: number; ratio: string }): string =>
-        `${d.count} / ${d.total} (${d.ratio})`,
-      top3: 'Top 3 concentration',
-    },
-  },
 
   /** Attachments card */
   attachments: {

@@ -23,9 +23,6 @@ export const statsPage = {
     month: (d: { axis: string; count: number }): string =>
       `跳转到全部笔记 · 筛选：${d.axis}（${d.count} 条）`,
     tag: (path: string): string => `跳转到全部笔记 · 筛选：#${path}`,
-    /** 地点维度（v0.9.33；2026-10-01 晚起也跳全部笔记）：把该地点设成地点筛选
-     *  （store 的 filterByLocation）——与标签那份同一句式，前缀不再有差别 */
-    location: (label: string): string => `跳转到全部笔记 · 筛选地点：${label}`,
     tagCountBin: (label: string): string => `跳转到全部笔记 · 筛选：${label}标签`,
     /** 标签数分布 · 0 档专用：0 档的 label 是「无标签」，已自含名词，不能再过
      *  tagCountBin（会拼出「无标签标签」，BUG-13） */
@@ -144,10 +141,6 @@ export const statsPage = {
     newTags: '新开标签 · 近 30 天首次出现',
     coldTags: '冷掉的标签 · 90 天以上没更新',
     attachmentTrend: '附件趋势',
-    continentCoverage: '各大洲条数',
-    newLocs: '新开的地点 · 近 30 天第一次去',
-    coldLocs: '冷掉的地点 · 90 天以上没再去',
-    recentLocs: '最近去过',
   },
 
   /** 卡片标题（设置页的区块开关列表共用同一份，两处必须一致） */
@@ -162,10 +155,6 @@ export const statsPage = {
     records: '最长笔记',
     review: '回顾',
     attachments: '附件统计',
-    locScale: '足迹规模',
-    locRank: '地点排行',
-    locDist: '地点数分布',
-    locLifecycle: '地点生命',
   },
 
   /** 标签生命周期卡 */
@@ -205,33 +194,4 @@ export const statsPage = {
     imageRatio: '带图占比',
   },
 
-  /** ⑤ 地点组（v0.9.33）：足迹规模 / 地点排行 / 地点数分布 / 地点生命 */
-  loc: {
-    /** 四张卡共用的空态脚注：范围内一个地点都没有 */
-    empty: '还没有地点',
-    /** 足迹规模卡的五行标量 */
-    scale: {
-      locCount: '地点总数',
-      country: '国家',
-      continent: '大洲',
-      avgLocs: '平均每条地点',
-      /** 无地点行：条数 + 占比都由调用方拼（`3 条 · 75%`） */
-      noLoc: (d: { count: number; ratio: string }): string => `无地点（${d.count} 条 · ${d.ratio}）`,
-    },
-    /** 地点排行卡：行值 */
-    rankValue: (count: number): string => `${count} 条`,
-    /** 地点生命卡 */
-    life: {
-      newNone: '这 30 天没有去新地方',
-      coldNone: '近 90 天都去过，没有冷掉的地点',
-      recentNone: '还没有地点',
-      /** `3 条 · 45 天没去` */
-      coldValue: (d: { count: number; days: number }): string => `${d.count} 条 · ${d.days} 天没去`,
-      singleVisit: '一次性地点',
-      /** `2 / 8（25%）` */
-      singleVisitValue: (d: { count: number; total: number; ratio: string }): string =>
-        `${d.count} / ${d.total}（${d.ratio}）`,
-      top3: 'Top 3 地点集中度',
-    },
-  },
 }

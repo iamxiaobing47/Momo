@@ -41,6 +41,8 @@ export interface FreePopOptions {
   /** x 的语义：left（默认）= 目标**左**缘；'right' = 目标**右**缘——宽度随内容
    *  收的浮层（组合方式是 `max-content`）只能按右缘对齐锚点，左缘随实测宽反推 */
   anchor?: 'left' | 'right'
+  /** true = 按调用方给的兜底尺寸定位并锁定，后续内容变化不重新夹取 */
+  lockPlacement?: boolean
 }
 
 export interface FreePopPlacement {
@@ -66,6 +68,7 @@ export function useFreePopPlacement(
   const fbW = size.w
   const fbH = size.h
   const anchor = opts.anchor ?? 'left'
+  const lockPlacement = opts.lockPlacement ?? false
 
   useLayoutEffect(() => {
     if (el === null) return
@@ -73,9 +76,9 @@ export function useFreePopPlacement(
       const host = el.closest<HTMLElement>('.momo-app')
       const w = host?.clientWidth ?? window.innerWidth
       const h = host?.clientHeight ?? window.innerHeight
-      // 量真实尺寸；量不到（jsdom 无布局）就退回调用方的估值
-      const dw = el.offsetWidth || fbW
-      const dh = el.offsetHeight || fbH
+      // 锁定落点时按最大预留尺寸算；其余浮层量真实尺寸，量不到再退回估值。
+      const dw = lockPlacement ? fbW : el.offsetWidth || fbW
+      const dh = lockPlacement ? fbH : el.offsetHeight || fbH
       const want = anchor === 'right' ? x - dw : x
       const left = Math.max(PAD, Math.min(want, Math.max(PAD, w - dw - PAD)))
       const top = Math.max(PAD, Math.min(y, Math.max(PAD, h - dh - PAD)))
@@ -83,13 +86,13 @@ export function useFreePopPlacement(
       setPos((prev) => (prev.left === left && prev.top === top ? prev : { left, top }))
     }
     measure()
-    // ResizeObserver 只是「尺寸变了再夹一次」的增强：环境没给（部分 jsdom 用例不装
-    // 这个全局）就跳过——首帧那次夹取不依赖它，与 useCellSize 的用法保持一致。
-    if (typeof ResizeObserver !== 'function') return
+    // ResizeObserver 只是「尺寸变了再夹一次」的增强；锁定落点的弹层不订阅。
+    // 首帧那次夹取不依赖它，与 useCellSize 的用法保持一致。
+    if (lockPlacement || typeof ResizeObserver !== 'function') return
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [el, x, y, fbW, fbH, anchor])
+  }, [el, x, y, fbW, fbH, anchor, lockPlacement])
 
   return { dialogRef: setEl, style: { ...opts.style, left: pos.left, top: pos.top } }
 }

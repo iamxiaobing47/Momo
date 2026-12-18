@@ -1,7 +1,6 @@
 import { normalizeTags, parseInlineTags, splitFrontmatter } from '../tags'
-import { locationsOf } from '../locations'
 import { pad2 } from '../dates'
-import { BRAND_ICON_EXTS } from '../types'
+import { BRAND_ICON_EXTS, sanitizeCardColor, type CardColor } from '../types'
 import type { MomoEntry } from '../types'
 
 // Momo 文件层面的纯逻辑（obsidian-free）：文件名怎么生成、什么算「空白」、
@@ -15,16 +14,22 @@ export function fileStamp(d: Date): string {
   )
 }
 
-/** 空白 Momo：正文为空且无任何标签（与索引过滤同一口径）。
+/** 空白 Momo：正文为空且无任何标签（与索引过滤同一口径）。 */
+export function isBlankEntry(content: string, tags: string[]): boolean {
+  return !content.trim() && tags.length === 0
+}
+
+/**
+ * 盘上遗留的 `locations` 是否仍有值（地点功能已于 2026-12-06 移除）。
  *
- *  BUG-172：还要算上地点。地点只活在 frontmatter、没有行内形态（与标签的结构性
- *  差异），「有地点、无正文」的笔记是用户显式填过属性面板的——`newNoteLocations`
- *  偏好的设计目的正是「Obsidian 属性面板点开就能填」。旧实现不数 locations，
- *  两条路一起坏：readEntry 不索引（面板里任何视图都看不到），启动的空白草稿
- *  清扫还会把它当「新建即弃」静默移进系统回收站。**空数组不算有内容**——
- *  create() 给每篇新笔记写 `locations: []`，拿它当痕迹会废掉整个清扫。 */
-export function isBlankEntry(content: string, tags: string[], locations: string[]): boolean {
-  return !content.trim() && tags.length === 0 && locations.length === 0
+ * 只服务一件事：启动清扫判「新建即弃」时别把**只填过地点、正文还空着**的老笔记
+ * 当空白删掉。读侧已不再解析 locations（面板里看不到它），但文件是用户写过的
+ * 痕迹——功能移除不是删除授权。空数组 / 空串 / 非字符串一律不算（`locations: []`
+ * 是旧版 `create` 给每篇新笔记写的模板字段，拿它当痕迹会废掉整个清扫）。
+ */
+export function hasLegacyLocations(raw: unknown): boolean {
+  if (Array.isArray(raw)) return raw.some((v) => typeof v === 'string' && v.trim() !== '')
+  return typeof raw === 'string' && raw.trim() !== ''
 }
 
 /** frontmatter 的 `createdAt` → 落库串（两处取材点 `readEntry` / `readTrashEntry` 共用一份）。
@@ -100,10 +105,10 @@ export function emptyTrashEntry(
     name: path.slice(path.lastIndexOf('/') + 1),
     createdAt,
     updatedAt: times ? new Date(times.mtime).toISOString() : createdAt,
+    cardColor: '',
     backfilled: false,
     scheduled: false,
     tags: [],
-    locations: [],
     content: '',
     readFailed: true,
   }
@@ -124,8 +129,9 @@ export interface EntryProjection {
   /** 剥掉（可能嵌套的）frontmatter 之后的正文 */
   content: string
   tags: string[]
-  locations: string[]
   createdAt: string
+  /** 卡片标记色（frontmatter `momoColor` 的白名单结果；空串 = 无标记） */
+  cardColor: CardColor | ''
   backfilled: boolean
   scheduled: boolean
   updatedAt: string
@@ -142,8 +148,8 @@ export function projectEntry(file: EntryStatLike, raw: string): EntryProjection 
   const split = splitFrontmatter(raw)
   // 取值源恒为**外层**（文件真正的）frontmatter。内层那块只用来换正文——
   // 2026-10-11 T2 首版在这里写成 `frontmatter = inner.frontmatter`，把草稿期遗留块
-  // 的 tags / locations / createdAt 盖到了真 frontmatter 上（实测：外层 `[甲]/北京/
-  // 01-01` 被内层 `[乙]/上海/02-02` 整份替换），review 对拍时抓回来。回归见
+  // 的 tags / createdAt 盖到了真 frontmatter 上（实测：外层 `[甲]/01-01` 被内层
+  // `[乙]/02-02` 整份替换），review 对拍时抓回来。回归见
   // `scripts/service.bugs.test.mts` 的「嵌套遗留块只换正文、不换取值源」。
   const frontmatter = split.frontmatter
   let content = split.content
@@ -160,11 +166,12 @@ export function projectEntry(file: EntryStatLike, raw: string): EntryProjection 
   return {
     frontmatter,
     content,
-    // 标签归一（ADR-004）与地点（F1）：口径见各自模块，这里只负责取材
+    // 标签归一（ADR-004）：口径见 tags 模块，这里只负责取材
     tags: tagsOf(frontmatter, content),
-    locations: locationsOf(frontmatter),
     // BUG-164：createdAt 与回收站那条同一把尺（createdAtOf）——空串 / 脏串回退 ctime
     createdAt: createdAtOf(frontmatter.createdAt, file.stat.ctime),
+    // 卡片标记色（2026-12-07）：只认六个固定色号，脏值 / 老文件 = 无标记
+    cardColor: sanitizeCardColor(frontmatter.momoColor),
     backfilled: isTrueFlag(frontmatter.backfilled),
     scheduled: isTrueFlag(frontmatter.scheduled),
     // 更新时间取文件 mtime：用户绝大多数编辑发生在 Obsidian 原生编辑器里，插件看不见

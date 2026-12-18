@@ -21,8 +21,103 @@
   gap: 6px;
 }
 
-.momo-heat-range {
-   font-size: var(--momo-fs-1);
-   color: var(--momo-ink-3);
- }
+/* 右侧月份是可交互入口：保留原来的小字语气，但补足 button 重置与键盘焦点。
+   宿主全局 button 规则会改字体 / 高度 / 居中，所以这一族一律带 .momo-app 前缀。 */
+.momo-app .momo-heat-range {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  height: auto;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--momo-r-2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--momo-ink-3);
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-1);
+  line-height: 1.4;
+  text-align: right;
+  cursor: pointer;
+}
+
+.momo-heat-head .momo-sidebar-title {
+  flex: none;
+}
+
+.momo-app .momo-heat-range:hover {
+  background: var(--momo-surface-2);
+  color: var(--momo-ink-2);
+}
+
+.momo-app .momo-heat-range:focus-visible,
+.momo-app .momo-heatmonth-option:focus-visible,
+.momo-app .momo-heatmonth-arrow:focus-visible {
+  outline: 2px solid var(--momo-accent);
+  outline-offset: 1px;
+}
+
+.momo-heat-range-icon {
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.momo-heat-range[aria-expanded='true'] .momo-heat-range-icon {
+  transform: rotate(180deg);
+}
+
+/* 月份切换 dialog：年份翻页 + 12 个月单选。点中即应用，底栏只留「本月」与「取消」。 */
+.momo-heatmonth-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.momo-heatmonth-year {
+  color: var(--momo-ink);
+  font-size: var(--momo-fs-3);
+  font-weight: 600;
+}
+
+.momo-app .momo-heatmonth-arrow {
+  flex: none;
+}
+
+.momo-heatmonth-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.momo-app .momo-heatmonth-option {
+  min-height: 32px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--momo-r-3);
+  background: transparent;
+  color: var(--momo-ink-2);
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-2);
+  cursor: pointer;
+}
+
+.momo-app .momo-heatmonth-option:hover:where(:not(:disabled)) {
+  background: var(--momo-surface-2);
+  color: var(--momo-ink);
+}
+
+.momo-app .momo-heatmonth-option[aria-pressed='true'] {
+  border-color: var(--momo-accent);
+  background: var(--momo-accent-soft);
+  color: var(--momo-accent);
+  font-weight: 600;
+}
+
+.momo-app .momo-heatmonth-option:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 

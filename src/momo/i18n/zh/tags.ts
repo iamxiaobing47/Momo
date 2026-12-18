@@ -11,11 +11,12 @@ export const tags = {
   all: '全部标签',
   filterPlaceholder: '过滤标签...',
 
-  // ---- 侧栏标签区的排序与筛选（v0.9.18）----
-  /** 「全部标签 N」右侧的排序按钮；按钮文字是**当前键名**（见 copy.meta.tagSort） */
+  // ---- 侧栏标签区的筛选与排序（v0.9.18，2026-12-07 合并入口）----
+  /** 合并浮层里的排序组名 */
   sortAria: '标签排序',
-  /** 漏斗按钮的无障碍名 */
-  filterAria: '筛选标签',
+  /** 合并入口与浮层的无障碍名 */
+  viewAria: '标签筛选与排序',
+  viewButton: (name: string): string => `筛选与排序，当前按${name}排序`,
   /** 两组的组名（各自的选项名在 copy.meta.tagTimeFilter / tagAttachmentFilter） */
   filterGroupTime: '最近使用',
   filterGroupAttachment: '附件',
@@ -25,18 +26,16 @@ export const tags = {
   filterEmpty: '没有符合条件的标签',
   /** 上面那个空态里的按钮 */
   filterEmptyClear: '清除筛选',
-  /** 排序按钮的无障碍名 / title：`按数量排序`（按钮上只显示键名，这句留给读屏与 hover） */
-  sortButton: (name: string): string => `按${name}排序`,
   /** 摘要条上那枚条件 chip 的无障碍名：`移除筛选：7 天` */
   filterChipRemove: (name: string): string => `移除筛选：${name}`,
 
   // ---- 多选标签的组合方式（2026-10-12，并集 / 交集）----
-  /** 过滤框右侧那颗按钮的无障碍名。与工具行漏斗的 `filterAria`（筛选标签）分清：
-      那一个定「侧栏显示哪些标签行」，这一个定「主区怎么组合已选中的标签」——两件事
-      在侧栏上下相邻，名字必须分得开，否则用户以为点重了。 */
+  /** 过滤框右侧那颗按钮的无障碍名。与段首的「筛选与排序」入口分清：
+      这一个定「主区怎么组合已选中的标签」，
+      与段首那个入口不是同一件事。 */
   matchAria: '标签组合方式',
   /** 两行选项各带一句口径（选项名在 `copy.meta.tagMatch`，枚举绑定防漏）。
-      2026-10-13 按用户裁决删掉组名与它下面那句口径说明（同 TagFilterMenu 的组名说明）：
+      2026-10-13 按用户裁决删掉组名与它下面那句口径说明：
       选项名 + 各自的副文已经说清口径，再加一层只是把浮层撑高。 */
   matchUnionHint: '含任一选中标签即显示',
   matchIntersectionHint: '必须同时含全部选中标签',

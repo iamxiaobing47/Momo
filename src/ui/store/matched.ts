@@ -1,8 +1,6 @@
 import type { MomoEntry } from '../../momo/types'
 import type { TagMatchMode } from '../../momo/types'
 import { entryMatchesTagKey } from '../../momo/tags'
-import { entryAtLocNode } from '../../momo/locations'
-import type { LocRegion } from '../../momo/locations'
 // safeDay 直接引 window.ts（不从 barrel 引）：它没被 stats/index.ts 导出，
 // 而为一个纯函数去扩 barrel 的公开面不值得——coverage.ts 也是这么引的。
 import { safeDay } from '../../momo/stats/window'
@@ -13,8 +11,7 @@ import { dayOfCached } from './dates'
 import type { StoreActions } from './slice'
 import type { ReviewedFilter, UiState } from './types'
 
-// 组合筛选的唯一实现：标签（口径可切，默认并集）/ 地点之间为并集、
-// 与搜索 / 日期 / 下钻维度取交集。
+// 组合筛选的唯一实现：标签（口径可切，默认并集）与搜索 / 日期 / 下钻维度取交集。
 // 拆成三层，让「读取面」成为可编译检查的契约（BUG-67，根治 BUG-48/49 那类漏依赖）：
 //   MatchedInputs  —— 筛选规则**恰好**读取的 store 字段清单；
 //   pickMatchedInputs(state) —— 从 store 快照取出这份输入（少给字段 = 编译错）；
@@ -33,7 +30,6 @@ export interface MatchedInputs {
   filterTags: string[]
   /** 多选标签的组合口径（2026-10-12）：并集（任一命中）/ 交集（全部命中）。单标签时两者等价 */
   tagMatchMode: TagMatchMode
-  filterLocations: string[]
   filterDates: string[]
   search: string
   untaggedOnly: boolean
@@ -45,7 +41,6 @@ export interface MatchedInputs {
   /** BUG-181a：下钻会话的「今天及以前」闸（统计侧计数排除未来条目，列表同集合） */
   drillPastOnly: boolean
   reviewSeen: Record<string, string>
-  locRegions: Record<string, LocRegion>
 }
 
 /** store 快照 → 筛选输入。返回值类型即契约：漏一个字段编译不过。 */
@@ -53,7 +48,6 @@ export function pickMatchedInputs(s: UiState): MatchedInputs {
   return {
     filterTags: s.filterTags,
     tagMatchMode: s.tagMatchMode,
-    filterLocations: s.filterLocations,
     filterDates: s.filterDates,
     search: s.search,
     untaggedOnly: s.untaggedOnly,
@@ -64,7 +58,6 @@ export function pickMatchedInputs(s: UiState): MatchedInputs {
     filterReviewed: s.filterReviewed,
     drillPastOnly: s.drillPastOnly,
     reviewSeen: s.reviewSeen,
-    locRegions: s.locRegions,
   }
 }
 
@@ -73,7 +66,6 @@ export function matchEntries(m: MatchedInputs, list: readonly MomoEntry[]): Momo
   const {
     filterTags,
     tagMatchMode,
-    filterLocations,
     filterDates,
     search,
     untaggedOnly,
@@ -84,7 +76,6 @@ export function matchEntries(m: MatchedInputs, list: readonly MomoEntry[]): Momo
     filterReviewed,
     drillPastOnly,
     reviewSeen,
-    locRegions,
   } = m
   // 查询词与条目正文走**同一个**归一化（searchTextOf）：剥 Markdown 标记 + 去空白 +
   // 小写。旧实现是 `search.trim().toLowerCase()` 对原文做字面子串匹配，凡是词中间
@@ -128,11 +119,7 @@ export function matchEntries(m: MatchedInputs, list: readonly MomoEntry[]): Momo
           : filterTags.some((k) => entryMatchesTagKey(e, k))
       if (!hit) return false
     }
-    // 地点多选为并集（2026-10-01，地点从浏览模式降级为筛选维度）：命中任一已选
-    // 层级节点的覆盖范围即显示（`entryAtLocNode`：任一路径落在该节点下就算，
-    // 多地点条目在哪个节点的地盘里就归哪儿）。集合为空 = 不过滤。
-    if (filterLocations.length && !filterLocations.some((k) => entryAtLocNode(e, k, locRegions))) return false
-    // 搜索：**只搜正文**（用户裁定 2026-11-01）——标签 / 地点不参与。折叠串由
+    // 搜索：**只搜正文**（用户裁定 2026-11-01）——标签不参与。折叠串由
     // caches.ts 的 searchHaystackOf 按条目身份缓存：Markdown 归一化 + 剥行内 `#标签`，
     // 与卡片正文看得见的东西同口径。
     if (q && !searchHaystackOf(e).includes(q)) return false

@@ -1,11 +1,8 @@
 import { create } from 'zustand'
-import { CARD_FONT_SIZE, CARD_RADIUS, CARD_TITLE_SIZE, DEFAULT_BRAND_NAME, DEFAULT_DENSITY_VIEWS, DEFAULT_GLOBE_EARTH, DEFAULT_LOC_LEVEL, DEFAULT_LOC_TREE_EXPAND, DEFAULT_REVIEW_MODE, DEFAULT_SECTIONS, DEFAULT_STATS_SECTIONS, DEFAULT_TAG_MATCH, DEFAULT_TAG_SORT, HEATMAP_MONTHS, REVIEW_COUNT, SIDEBAR_WIDTH, TITLE_MAX } from '../../momo/types'
+import { CARD_FONT_SIZE, CARD_RADIUS, CARD_TITLE_SIZE, DEFAULT_BRAND_NAME, DEFAULT_CARD_SHARE_CONTENT, DEFAULT_DENSITY_VIEWS, DEFAULT_REVIEW_MODE, DEFAULT_SECTIONS, DEFAULT_STATS_SECTIONS, DEFAULT_TAG_MATCH, DEFAULT_TAG_SORT, REVIEW_COUNT, SIDEBAR_WIDTH, TITLE_MAX } from '../../momo/types'
 import { DEFAULT_TAG_FILTER } from '../../momo/tags'
-import { DEFAULT_LOC_TREE_LEVELS } from '../../momo/locations'
-import { GLOBE_DEFAULT_POSE } from '../globe/globeMath'
 import type { UiState } from './types'
 import { createFilterSlice } from './filters'
-import { createLocationSlice } from './location'
 import { createMatchedSlice } from './matched'
 import { createPrefsSlice } from './prefs'
 import { createRefreshSlice } from './refresh'
@@ -26,8 +23,6 @@ import { createSelectionSlice } from './selection'
 //   筛选与下钻 → filters.ts · 偏好与置顶 → prefs.ts · 刷新管道 → refresh.ts
 //   回顾会话 → review/review.ts · matched() → matched.ts · 多选会话态 → selection.ts
 //   引用守卫与输入缓存 → caches.ts · 日期键缓存 → dates.ts
-//   地点筛选与树状态 → filters.ts / location.ts（filterLocations = 筛哪几个地区、
-//   locView = 看星球还是分组流、locTreeLevels = 侧栏树显示哪几级）
 
 export const useUi = create<UiState>((set, get) => ({
   caps: null,
@@ -42,33 +37,6 @@ export const useUi = create<UiState>((set, get) => ({
   selectMode: false,
   selected: new Set<string>(),
   tagPicker: null,
-  // 地点筛选（2026-10-01 起，多选并集，会话态，不落盘）：空数组 = 不过滤；其余 =
-  // 层级树节点键（`亚洲\u0000中国`）。**与标签筛选同一个位置、同一个味道**——地点
-  // 从「一个浏览模式」降级成「一个筛选维度」就是这个字段（前身是 v0.9.31 的单值
-  // locFilter）。切换 / 去重纪律见 filters.ts 的 toggleLocation。
-  filterLocations: [],
-  // 侧栏「全部地点」树的层级过滤（2026-10-01 单选，2026-10-10 起多选；会话态，
-  // 不落盘）：['all'] = 完整三级树；其余 = 只显示勾中的那几级（树形照旧）。
-  // 只动侧栏显示，不动 filterLocations、不动主区分组。
-  locTreeLevels: DEFAULT_LOC_TREE_LEVELS,
-  // 跳转计数器：地点分组流的滚动 effect 认它不认筛选集合值，同值重筛也能再滚一次
-  locJumpSeq: 0,
-  // 这次选中要星球转到的那一点（只有星球自己的入口传）：粗档下一个组含多枚锚点，
-  // 光凭组键只挑得到组里条数最多的那枚。null = 让星球按节点键自己挑。
-  locGlobeFocus: null,
-  // 两个地点弹层（F3 单卡 / F4 批量，均会话态，不落盘）：null = 关。
-  // 关面板即丢，下次打开面板不带任何弹层——与 tagPicker 同一待遇。
-  locEditor: null,
-  locPicker: null,
-  // 地点视图档位（2026-10-01，会话态 transient）：off = 常规卡片流（默认），
-  // globe = 星球，group = 地点分组流。跨模式 / 密度切换保留——与上面的筛选
-  // 同一个记忆位（v0.9.25 的 locGlobe: boolean 是它的前身）。
-  locView: 'off',
-  // 星球位姿（倾角 / 绕竖轴转角，度）。默认值取 globeMath 的 GLOBE_DEFAULT_POSE
-  //（= 设计稿 F7a 的初始角：北京 / 纽约 / 上海 三个示例锚点都可见）——
-  // 常量只有那一份定义，这里的初值是它的拷贝，拖拽与选中转向只改这两个数
-  locGlobeLat: GLOBE_DEFAULT_POSE.lat,
-  locGlobeLng: GLOBE_DEFAULT_POSE.lng,
   density: 'list',
   // 顶栏视图分段的显隐与顺序（v0.9.17）：默认全开、顺序照 DENSITIES 声明序。
   // 逐项拷贝常量表——直接放引用会让后面对这一项的改动污染那份共享默认值。
@@ -79,6 +47,10 @@ export const useUi = create<UiState>((set, get) => ({
   tagSort: DEFAULT_TAG_SORT,
   // 多选标签组合方式（2026-10-12，落盘偏好）：默认并集 = 本字段存在之前的行为
   tagMatchMode: DEFAULT_TAG_MATCH,
+  // 命名筛选方案是持久化用户数据；当前应用哪一份是会话态，重开面板不自动应用
+  savedFilters: [],
+  activeSavedFilterId: null,
+  searchDraftEpoch: 0,
   // 侧栏标签区两组筛选（v0.9.18，会话态，不落盘）：默认两组全「全部」
   tagFilter: { ...DEFAULT_TAG_FILTER },
   search: '',
@@ -107,7 +79,8 @@ export const useUi = create<UiState>((set, get) => ({
   sections: { ...DEFAULT_SECTIONS },
   statsSections: { ...DEFAULT_STATS_SECTIONS },
   reviewCount: REVIEW_COUNT.default,
-  heatmapMonths: HEATMAP_MONTHS.default,
+  // 活跃度浏览位置：null = 跟随本月；选了历史月后只固定本次会话的窗口终点。
+  heatmapMonth: null,
   statsRange: 'all',
   statsCustomFrom: null,
   statsCustomTo: null,
@@ -124,8 +97,6 @@ export const useUi = create<UiState>((set, get) => ({
   brandIcon: 'leaf',
   brandName: DEFAULT_BRAND_NAME,
   tagPosition: 'meta',
-  // 地点标签位置（2026-10-01 从 tagPosition 拆出）：默认 meta（拆分前地点 pill 的位置）
-  locPosition: 'meta',
   cardFontSize: CARD_FONT_SIZE.default,
   cardTitleSize: CARD_TITLE_SIZE.default,
   cardRadius: CARD_RADIUS.default,
@@ -136,25 +107,16 @@ export const useUi = create<UiState>((set, get) => ({
   showCardCopy: true,
   showCardTag: true,
   showCardDelete: true,
+  showCardShare: true,
+  showCardColor: true,
+  // 分享图片内容（2026-12-07）：默认只带文字，标签 / 日期关；逐项拷贝常量
+  shareContent: { ...DEFAULT_CARD_SHARE_CONTENT },
   // 正文预热比例（v0.9.14 起可配）：默认一半 = v0.9.13 起写死的行为
   warmRatio: 'half',
   // 界面语言：默认 auto = 跟随 Obsidian（views.tsx 回灌 + 设置页切换时覆盖）
   lang: 'auto',
   brandIconImages: [],
   brandIconImage: '',
-  // 用户手填的地点坐标（F7，v0.9.25，落盘偏好）：空映射 = 只有内置字典。
-  // 星球视图与设置页「地点」卡读写这一份（用户值压过 BUILTIN_LOC_COORDS）
-  locCoords: {},
-  // 用户手填的地点大洲 / 国家（v0.9.30，落盘偏好）：空映射 = 只有内置字典
-  // （用户值压过 BUILTIN_LOC_REGIONS）。默认档位 = 全显（大洲 · 国家 · 地点名）
-  locRegions: {},
-  locLevel: DEFAULT_LOC_LEVEL,
-  // 侧栏「全部地点」树的展开方式（2026-10-01，落盘偏好）：默认 all = 三级全
-  // 展开、不画 twisty（`fold` 才有展开 / 收起钮）
-  locTreeExpand: DEFAULT_LOC_TREE_EXPAND,
-  // 星球外观（2026-10-05，落盘偏好）：默认 night = Black Marble 夜灯贴图 + 球面
-  // 暗示光照（= 插件一直在画的那颗）；day = globe.html 那套日地球 + 它的光照配方
-  globeEarth: DEFAULT_GLOBE_EARTH,
   // 语义图标覆写表（v0.9.36，落盘偏好）：空表 = 全 Momo 原形。Icon 组件按
   // 它取形（momo/icons/icons.ts 的 iconPaths），设置页「图标」卡改它
   icons: {},
@@ -167,11 +129,10 @@ export const useUi = create<UiState>((set, get) => ({
   ...createMatchedSlice({ set, get }),
   ...createPremiumSlice({ set, get }),
   ...createSelectionSlice({ set, get }),
-  ...createLocationSlice({ set, get }),
 }))
 
 // ---- 公开面 ----
 
-export type { MomoCaps, LocViewMode, MainMode, PrefsPatch, ReviewedFilter, UiState } from './types'
+export type { MomoCaps, MainMode, PrefsPatch, ReviewedFilter, UiState, CardShareRenderResult } from './types'
 export { pinnedNotesSetOf } from './caches'
 export { dayOf, dayOfCached } from './dates'

@@ -9,10 +9,6 @@ import {
   KpiRow,
   LengthDistCard,
   LifecycleCard,
-  LocDistCard,
-  LocLifecycleCard,
-  LocRankCard,
-  LocScaleCard,
   QualityCard,
   RecordsCard,
   ReviewCoverageCard,
@@ -94,11 +90,6 @@ export const STATS_CARDS = [
   { id: 'habits', render: (c: StatsCardContext) => <HabitsRow stats={c.stats} monthDays={c.monthDays} drill={c.drill} /> },
   { id: 'tags', render: (c: StatsCardContext) => <LifecycleCard stats={c.stats} drill={c.drill} /> },
   { id: 'tagDist', render: (c: StatsCardContext) => <TagDistCard stats={c.stats} drill={c.drill} /> },
-  // ⑤ 地点（v0.9.33 新组）：规模 / 排行 / 分布 / 生命，口径纪律同标签体系
-  { id: 'locScale', render: (c: StatsCardContext) => <LocScaleCard stats={c.stats} drill={c.drill} /> },
-  { id: 'locRank', render: (c: StatsCardContext) => <LocRankCard stats={c.stats} drill={c.drill} /> },
-  { id: 'locDist', render: (c: StatsCardContext) => <LocDistCard stats={c.stats} /> },
-  { id: 'locLifecycle', render: (c: StatsCardContext) => <LocLifecycleCard stats={c.stats} drill={c.drill} /> },
   { id: 'lengthDist', layout: 'dist', render: (c: StatsCardContext) => <LengthDistCard stats={c.stats} drill={c.drill} /> },
   {
     id: 'reviewCoverage',

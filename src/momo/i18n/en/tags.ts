@@ -11,11 +11,12 @@ export const tags = {
   all: 'All tags',
   filterPlaceholder: 'Filter tags...',
 
-  // ---- Sidebar tag sorting & filtering (v0.9.18) ----
-  /** Button beside "All tags N"; its label is the current key (copy.meta.tagSort) */
+  // ---- Sidebar tag filtering & sorting (v0.9.18, merged 2026-12-07) ----
+  /** Sort group label inside the combined popover */
   sortAria: 'Sort tags',
-  /** Accessible name of the funnel button */
-  filterAria: 'Filter tags',
+  /** Accessible names for the combined trigger and popover */
+  viewAria: 'Tag filtering and sorting',
+  viewButton: (name: string): string => `Filtering and sorting, currently sorted by ${name}`,
   /** Group names (option names live in copy.meta.tagTimeFilter / tagAttachmentFilter) */
   filterGroupTime: 'Recently used',
   filterGroupAttachment: 'Attachments',
@@ -25,20 +26,18 @@ export const tags = {
   filterEmpty: 'No tags match',
   /** Button inside that empty state */
   filterEmptyClear: 'Clear filters',
-  /** Accessible name of the sort button: `Sort by Count` (the button shows only the key name) */
-  sortButton: (name: string): string => `Sort by ${name}`,
   /** Accessible name of a summary chip: `Remove filter: 7 days` */
   filterChipRemove: (name: string): string => `Remove filter: ${name}`,
 
   // ---- Combining multiple selected tags (2026-10-12, union / intersection) ----
   /** Accessible name of the button right of the filter input. Distinct from the
-      toolbar funnel (filterAria): that one decides which tag ROWS the sidebar shows,
-      this one decides how the main area combines the tags you picked — the two sit
+      section-head filtering/sorting control.
+      This one decides how the main area combines the tags you picked — the two sit
       a few pixels apart, so the names must not read as the same job. */
   matchAria: 'Tag combination',
   /** One line of rule per option (names live in copy.meta.tagMatch, enum-bound).
       The group name and the one-line note under it were removed on 2026-10-13
-      (user call, same as TagFilterMenu's group hint): the option names plus their
+      (user call): the option names plus their
       own sub-lines already say what happens. */
   matchUnionHint: 'Show notes with any selected tag',
   matchIntersectionHint: 'Show only notes with all selected tags',

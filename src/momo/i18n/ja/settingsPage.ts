@@ -8,7 +8,7 @@
  * 2026-10-06 文案精简（用户要求「不要过度解释，内容不要太长」）：删掉不言自明的
  * 复述、内部理由与迁移史、别处已说过的指引；「关掉后会怎样」的诚实说明保留。
  */
-import type { GlobeEarth, MomoData, ViewId } from '../../types'
+import type { MomoData, ViewId } from '../../types'
 import { CARD_FONT_SIZE, CARD_RADIUS, CARD_TITLE_SIZE, TITLE_MAX, type UiScale, type WarmRatio } from '../../types'
 
 /** 統計ページ区画のキー（= prefs.statsSections のキー） */
@@ -85,7 +85,6 @@ export const settingsPage = {
       body: '川沿いを長いこと歩いた、風に柳が……\n街灯が一つずつ付いて、影を長く伸ばした。',
       bodyShort: '朝いちばんのコーヒーはまだ熱すぎる。',
       tags: ['散歩', '街'],
-      geo: { continent: 'アジア', country: '中国', place: '北京' },
     },
   },
 
@@ -93,6 +92,7 @@ export const settingsPage = {
   nav: {
     paths: 'ファイルのパス',
     look: '外観',
+    card: 'カード',
     panel: 'パネルとサイドバー',
     review: 'ふりかえりとアクティビティ',
     stats: '統計ページ',
@@ -244,16 +244,6 @@ export const settingsPage = {
       meta: 'カード上部',
       bottom: 'カード下部',
     },
-    /** 地点ラベルの位置（2026-10-01「タグの位置」から分離）：locations の地点ラベルだけを
-     *  動かす。上の #タグ位置とは独立。 */
-    locPosition: {
-      name: '地点の位置',
-      // 2026-10-11 ユーザー要望「これを消して」：同上、行の説明文を丸ごと削除
-      // （frontmatter の locations という実装の細部はユーザーに見せない。#タグと
-      // 独立、という関係は隣り合う2行の並びがそのまま示している）。
-      meta: 'カード上部',
-      bottom: 'カード下部',
-    },
     // ---- UI 微調整：間隔は3段のまま（段名は UiScale 列挙と結びつく）----
     cardFontSize: {
       name: '本文フォントサイズ',
@@ -275,15 +265,7 @@ export const settingsPage = {
     // ---- カード情報の細部 ----
     cardStamp: {
       name: 'カードの時刻表示',
-      // BUG-126c：2026-10-01 以降は `locView === 'group'` で判定——地点グループビューは
-      // 常に月日を補う（グループ見出しが地名だから）。desc を実装に合わせた。
-      // 2026-10-09 ラベル「自動」→「表示別」：auto はプラグインが代わりに判断するのではなく、
-      // **今どの表示を見ているか**に従う（Card.tsx の `locView === 'group'`——グリッド档は
-      // 2026-10-12 に削除され、月日を補う枝は地点グループだけになった）。
-      // 2026-10-11 ユーザー要望「これを消して」：desc を丸ごと削除。3つの段名
-      // （表示別 / 月日 / フル）はそれぞれ自明で、「表示別は現在の表示に従う」実装は Card.tsx。
-      // BUG-86（2026-10-06）：「完全な日付」（65px）は三分セグの予算 63px を超過 →
-      // 「フル」に短縮。硬线は styles.src の .momo-set-seg-text 注释を参照。
+      // 表示名だけ。挙動は Card.tsx。
       auto: '表示別',
       day: '月日',
       full: 'フル',
@@ -305,6 +287,12 @@ export const settingsPage = {
     },
     showCardDelete: {
       name: '削除ボタン',
+    },
+    showCardShare: {
+      name: '共有ボタン',
+    },
+    showCardColor: {
+      name: '色付けボタン',
     },
     warmRatio: {
       name: '本文プリレンダ割合',
@@ -444,7 +432,7 @@ export const settingsPage = {
       review: { name: 'メニュー · ランダムふりかえり' },
       stats: { name: 'メニュー · 統計ページ' },
       trash: { name: 'メニュー · ゴミ箱' },
-      locations: { name: '地点エリア' },
+      savedFilters: { name: '保存したフィルター' },
       tags: { name: 'タグエリア' },
     } satisfies Record<SidebarSectionKey, { name: string }>,
     /** トップバーのビュー区画のスイッチと並び替え（v0.9.17） */
@@ -469,8 +457,6 @@ export const settingsPage = {
     viewToggle: {
       list: { name: 'リスト' },
       focus: { name: 'フォーカス' },
-      globe: { name: '星球' },
-      group: { name: '地点グループ' },
     } satisfies Record<ViewId, { name: string }>,
     /** 並び替えボタンの読み上げ名：`「リスト」を上へ` */
     viewMove: {
@@ -487,18 +473,14 @@ export const settingsPage = {
     // ヒートマップの月数）を一文で言っていたが、行名はこのカードの中にあり、ふりかえり
     // ページとサイドバーのヒートマップは常に目の前にある——「プレビューを付けない」と
     // 同じ判基準。カード頭は題だけ。2026-10-11 にユーザーが再び「この文字を消して」と
-    // 要請し、2行の行説明も削除（下の2つのコメント参照）。カードに残るのは行名と
-    // コントロールだけ。
+    // 要請し、行説明も削除。カードに残るのは行名とコントロールだけ。
+    // 2026-12-07：ヒートマップ「表示月数」の行は項目ごと削除（月は月切り替え
+    // ダイアログで選ぶ）。
     reviewCount: { name: 'ふりかえりの1バッチ件数' },
     /** コントロール右側のヒント：`1–50件`（範囲の唯一の記載場所。旧行説明
      *  「デフォルト10件。次に引くバッチから有効です…」は 2026-10-11 にユーザー
      *  要請で削除） */
     reviewCountHint: (d: { min: number; max: number }): string => `${d.min}–${d.max}件`,
-    heatmapMonths: { name: 'ヒートマップ表示月数' },
-    /** スライダー右側の現在値：`6か月`（旧行説明「当月から遡って（当月を含む）
-     *  1–12か月、デフォルト3か月」は 2026-10-11 にユーザー要請で削除。現在値は
-     *  ここにだけ表示） */
-    heatmapMonthsValue: (months: number): string => `${months}か月`,
   },
 
   /** ⑤ 統計ページ */
@@ -547,109 +529,7 @@ export const settingsPage = {
         name: '添付統計',
         desc: (brand: string): string => `画像付き${brand}の割合、添付の総数 / 容量トレンド。`,
       },
-      locScale: {
-        name: '足の広がり',
-        desc: '場所の総数 / 国 / 大陸 / ノートあたりの場所数＋場所なしの割合、大陸ごとの件数つき。',
-      },
-      // BUG-126e：同上——Top N は引数（STATS_LOC_RANK_TOP）
-      locRank: { name: '場所ランキング', desc: (n: number): string => `Top ${n} の地名。行をクリックで「すべてのノート」に戻り、その場所で絞り込みます。` },
-      locDist: {
-        name: 'ノートあたりの場所数',
-        desc: (): string => '1件あたり 0 / 1 / 2 / 3+ 個の場所を持つ件数。',
-      },
-      locLifecycle: {
-        name: '場所のライフサイクル',
-        desc: '新規 / 冷えた / 最近行った場所＋一度きりの場所と Top 3 集中度（全庫対象）。',
-      },
     } satisfies Record<StatsSectionKey, { name: string; desc: string | ((brand: string) => string) | ((n: number) => string) }>,
-  },
-
-  /** ⑥ 地点——F7 地球ビューの座標管理＋v0.9.30 グループフローを動かす大陸 / 国 */
-  loc: {
-    title: '地点',
-    /** 新しいノートに空の locations 欄を付けるか（v0.9.28） */
-    newNoteLocations: {
-      name: '新しいノートに locations 欄を付ける',
-      desc: 'オン = 新しいノートの frontmatter に locations: [] が1行付き、Obsidian のプロパティパネルでそのまま入力できます。既存のノートは動きません。',
-    },
-    /** サイドバー「すべての場所」ツリーの展開方法（2026-10-01）。段名は短く、
-     *  行の説明は 2026-10-11 ユーザー要望で削除 */
-    treeExpand: {
-      name: '場所ツリーの展開方法',
-      all: '全展開',
-      fold: '折りたたみ',
-    },
-    /** 地球の見た目（2026-10-05「夜の地球と、globe.html の日中の地球＋ライティング」）：
-     *  テクスチャとライティングは一緒に切り替わる。行の説明は 2026-10-11 ユーザー
-     *  要望で削除（理由は ui/globe/globeLight.ts にある） */
-    earth: {
-      name: '地球の見た目',
-      option: {
-        night: '夜の地球',
-        day: '日中の地球',
-      } satisfies Record<GlobeEarth, string>,
-    },
-    /** 地球アセットパック（v1.0.0）：2セットの地球テクスチャ（12ファイル）は
-     *  任意ダウンロード——ストアのインストーラと BRAT は主要3ファイルしか配布しない。
-     *  プラグイン唯一の通信で、ユーザーが「ダウンロード」を押した時だけ発生する。
-     *  2026-10-13（BUG-219）：3D レンダラーはパックから外れた——three は main.js に同梱。 */
-    pack: {
-      name: '地球アセットパック',
-      desc: '2セットの地球テクスチャ（約 7MB）はプラグインには同梱されません——「ダウンロード」で本リポジトリの release から取得します（プラグイン唯一の通信）。',
-      download: 'ダウンロード',
-      downloading: (done: number, total: number): string => `ダウンロード中 ${done}/${total}…`,
-      notInstalled: '未インストール——地球ビューは簡易表示になります（光点はそのまま扱えます）。',
-      stale: 'プラグインが更新され、パックは旧バージョンです——再ダウンロードしてください。',
-      installed: 'インストール済み。',
-      failed: (n: number): string => `ダウンロード失敗（${n} 件）——ネットワークを確認して再試行してください。`,
-    },
-    /** ブロック1：地点と座標（listEntries から現算＋座標だけ手埋めして未使用の分も、ノート件数の降順）。
-     *  この表の上にあった「座標を手埋めする」追加ブロックは 2026-10-11 ユーザー要望で削除——
-     *  入口は行内の「埋める / 変更 / 除去」だけでよく、座標を入れたい地点はそもそもこの表にある。
-     *  同時に addBlock / addName / addNamePh / add / nameErr / tooLongErr / dupErr /
-     *  regionAddBlock / regionEmptyErr / regionDupErr も退役。 */
-    useBlock: {
-      title: '地点と座標',
-      // ブロック見出しの説明（並び順の説明）と、その下の2本の注記（精度・全初期化で消えない）は
-      // 2026-10-11 ユーザー要望で削除。同じく見出しだけの表示になった——並び順と未使用の行の
-      // 扱いは変わっていない。
-    },
-    /** 行：件数の接尾辞（`12件`）/ 座標なし / 來源の2つの札 */
-    count: (n: number): string => `${n}件`,
-    coordNone: '座標なし',
-    srcBuiltin: '内蔵',
-    srcCustom: '手埋め',
-    /** 行内の操作：埋める（座標なし）/ 変更 / 除去（内蔵または座標なしにフォールバック） */
-    fill: '埋める',
-    edit: '変更',
-    remove: '除去',
-    save: '保存',
-    cancel: 'キャンセル',
-    /** どの地点もまだ使われていないとき */
-    empty: 'まだどのノートも地点を使っていません。frontmatter に locations を書けば、ここで座標を管理できます。',
-    /** 検証（行内編集のほう。追加ブロックの文言は一緒に消えた） */
-    rangeErr: '緯度 −90〜90、経度 −180〜180',
-    /** 大陸 / 国の欄：地点名と同じ上限（グループ見出し・ツリー・ピルに表示される） */
-    regionTooLongErr: (n: number): string => `大陸と国は最大${n}文字です`,
-    /** 行内編集の2欄の aria 名とプレースホルダ */
-    addLat: '緯度',
-    addLon: '経度',
-    addContinent: '大陸',
-    addCountry: '国',
-    addContinentPh: '例：アジア',
-    addCountryPh: '例：中国',
-
-    /** ---- ブロック2：地点の大陸と国（v0.9.30）—— 追加入口は 2026-10-11 同じく削除 ---- */
-    regionUseBlock: {
-      title: '地点の大陸と国',
-      note: 'ノート件数の多い順。まだノートで使っていない地点は後に回します。',
-    },
-    /** 行の帰属列：`アジア · 中国` / 一檔暗く / 來源の2つの札（座標列と同じ読み方） */
-    regionNone: '未設定',
-    /** 行内の操作：埋める（帰属なし）/ 変更 / 除去（内蔵または帰属なしにフォールバック） */
-    regionEmpty: 'まだどのノートも地点を使っていません。frontmatter に locations を書けば、ここで大陸と国を管理できます。',
-    /** 両方が同じ値 = 不正入力（国の欄に大陸名を入れた等）。国グループが2つに割れます */
-    regionSameErr: '大陸と国に同じ値は入力できません',
   },
 
   /** ⑦ タグ（無効タグの点検；コンポーネント src/views/settings/TagsTab.ts、

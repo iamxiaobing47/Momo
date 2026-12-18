@@ -64,7 +64,7 @@
    （含自带的引述块语言、相对时间、页脚那颗「在 Obsidian 中打开」）整块退役，
    版面 / 时间戳 / 字数 / 操作行 / 点正文打开全部由 Card 那条路径负责。
    这里只留回顾页自己的框：内容列、头部、进度条、底部两键、完成态。
-   唯一多出来的一条是 `.momo-card-tag-locked` / `.momo-loc-pill-locked`：
+   唯一多出来的一条是 `.momo-card-tag-locked`：
    筛选锁着时 pill 只作展示——见下面那段。 */
 
 /* 卡片与进度条之间那道间距（旧 `.momo-review-card` 自带的 margin-top，
@@ -79,8 +79,7 @@
    span 上：不指针、没有 hover 反色（那两条 hover 本就限在 `button.` 上，
    见 20-panel/080-tagchips.css 与 60-design/090-locpills.css 的同一纪律），
    选中环照旧按 `filterTags` 点亮——那正是「这批是按什么筛出来的」。 */
-.momo-app .momo-card-tag-locked,
-.momo-app .momo-loc-pill-locked {
+.momo-app .momo-card-tag-locked {
   cursor: default;
 }
 

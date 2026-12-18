@@ -8,9 +8,33 @@ export const card = {
   /** B12: button hint when the clipboard is unavailable (insecure context / permission denied) */
   copyFailed: 'Copy failed: the browser does not allow clipboard access',
   /** 2nd button in the card action row: opens the per-card tag editor (checkbox style, add or remove) */
-  editTags: 'Edit tags for this entry',
-  /** The 4th mappin button in the card action row (F3): opens the per-card location editor */
-  setLocation: 'Set locations for this entry',
+  editTags: 'Edit tags',
+  /** Card mark color (2026-12-07): palette button in the action row and its menu */
+  color: {
+    open: 'Mark color',
+    menu: 'Card color',
+    none: 'No color',
+  },
+  /** Local card-image sharing: entry, dialog, export and failure feedback */
+  share: {
+    open: 'Share card',
+    copyImage: 'Copy image',
+    download: 'Download PNG',
+    copied: 'Image copied',
+    downloaded: 'Image downloaded',
+    copyFailed: 'Could not copy the image. Try Download PNG instead.',
+    downloadFailed: 'Could not download the image',
+    rendering: 'Generating preview…',
+    ready: (width: number, height: number) => `PNG · ${width} × ${height}`,
+    previewAlt: 'Card share image preview',
+    includeLabel: 'Image content',
+    /** Labels for the two optional content switches; text is always included */
+    include: { tags: 'Tags', date: 'Date' },
+    remoteMedia: 'Remote content not loaded',
+    tooLong: 'This card is too long to generate a share image.',
+    sourceGone: 'The card changed. Close this dialog and try again.',
+    renderFailed: 'Could not generate the image. Please try again.',
+  },
   /** Backfill trace: hover tip on the small calendar before the card timestamp */
   backfilled: {
     tip: 'Backfilled from a past day: created on that day, modified just now',

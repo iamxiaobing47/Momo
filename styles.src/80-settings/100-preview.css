@@ -138,7 +138,7 @@
    （--momo-ui-fs-body 由 mock.ts 内联在卡上，所以这条折算拿得到当期值）。
    2026-10-13：卡片的悬停反馈（.momo-card:hover 的 pop 投影）也要在这里按住——
    预览是「摆出来给你看的一张卡」，不该跟着指针变。描边不必管：卡片悬停本来就不动
-   描边（见 60-design/110-globe.css）。 */
+   描边（见 60-design/115-card.css）。 */
 .momo-settings .momo-set-mock-stage .momo-card {
   cursor: default;
   --momo-ui-fs-tags: calc(var(--momo-ui-fs-body) - 1.5px);

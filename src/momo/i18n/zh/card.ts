@@ -8,9 +8,33 @@ export const card = {
   /** B12：剪贴板不可用（非安全上下文 / 权限被拒）时的按钮提示（失败态瞬时文案） */
   copyFailed: '复制失败：浏览器不允许访问剪贴板',
   /** 卡片操作行第 2 颗：开单卡标签编辑弹层（勾选式，可增可删） */
-  editTags: '编辑这一条的标签',
-  /** 卡片操作行第 4 颗 mappin（F3）：开单卡地点编辑弹层 */
-  setLocation: '给这一条设地点',
+  editTags: '编辑标签',
+  /** 卡片标记色（2026-12-07）：操作行调色盘按钮 + 弹层 */
+  color: {
+    open: '标记颜色',
+    menu: '卡片标记颜色',
+    none: '无颜色',
+  },
+  /** 本地卡片图片分享：入口、弹层、导出与失败反馈 */
+  share: {
+    open: '分享卡片',
+    copyImage: '复制图片',
+    download: '下载 PNG',
+    copied: '图片已复制',
+    downloaded: '图片已下载',
+    copyFailed: '复制图片失败，请尝试下载 PNG',
+    downloadFailed: '下载图片失败',
+    rendering: '正在生成预览…',
+    ready: (width: number, height: number) => `PNG · ${width} × ${height}`,
+    previewAlt: '卡片分享图片预览',
+    includeLabel: '图片内容',
+    /** 两个可选内容的展示名；文字固定保留 */
+    include: { tags: '标签', date: '日期' },
+    remoteMedia: '远程内容未加载',
+    tooLong: '这张卡片太长，暂时无法生成分享图片',
+    sourceGone: '卡片已变化，请关闭后重试',
+    renderFailed: '生成图片失败，请重试',
+  },
   /** 补记痕迹（卡片元信息行日期戳前那枚小日历的 hover 说明） */
   backfilled: {
     tip: '这条是从过去补记的：创建时间在补的那天，修改时间是刚刚',

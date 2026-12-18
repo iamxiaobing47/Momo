@@ -7,7 +7,6 @@ import { PanelToggleIcon, Icon } from '../shared/icons'
 import { Segmented, Spacer } from '../kit'
 import { Composer } from './Composer'
 import { BatchTagPicker } from '../tags/picker'
-import { LocEditPop } from '../locations/picker'
 import { NAV_ITEMS } from '../registry/sidebarSections'
 import { TOPBAR_SLOTS } from '../registry/topbarSlots'
 import { SelectModeControls } from './controls/SelectModeControls'
@@ -60,12 +59,7 @@ export interface TopbarProps {
    *  `at`，在这里再手抄一份形状就会漏字段（改 store 时这里编译不过才是对的）。 */
   tagPicker: UiState['tagPicker']
   onCloseTagPicker: () => void
-  /** 单卡地点编辑弹层（F3，卡片操作行第 4 颗 mappin）：null = 关闭；x/y 已在
-      按钮那侧换算成「相对 .momo-app」的偏移。与 tagPicker 同一个挂位 */
-  locEditor: { path: string; x: number; y: number } | null
-  onCloseLocEditor: () => void
-  /** 悬停 / 聚焦视图分段的某一档（列表模式的切密度意图期）：预热可见条目正文；
-   *  星球档再加一轮资产预装载，见 ListControls */
+  /** 悬停 / 聚焦视图分段的某一档（列表模式的切密度意图期）：预热可见条目正文 */
   onDensityIntent?: (view: ViewId) => void
 }
 
@@ -83,8 +77,6 @@ export function Topbar({
   onMode,
   tagPicker,
   onCloseTagPicker,
-  locEditor,
-  onCloseLocEditor,
   onDensityIntent,
 }: TopbarProps) {
   const { setPrefs } = useUi(useShallow((s) => ({ setPrefs: s.setPrefs })))
@@ -161,20 +153,6 @@ export function Topbar({
                 mode={tagPicker.mode}
                 at={tagPicker.at}
                 onClose={onCloseTagPicker}
-              />
-            )}
-            {/* 单卡地点编辑弹层（F3）：渲染树里同一个挂位，DOM 上 portal 到
-                .momo-app 根（free 变体的落点按 app 换算，不能被这颗 relative
-                锚点接偏，见 LocEditPop 文件头）。key 挂 path——从 A 卡的 mappin
-                直接点到 B 卡的 mappin 时按卡重挂（输入与位置都刷新），不至于
-                带着上一篇的搜索词。 */}
-            {!selectMode && locEditor && (
-              <LocEditPop
-                key={locEditor.path}
-                path={locEditor.path}
-                x={locEditor.x}
-                y={locEditor.y}
-                onClose={onCloseLocEditor}
               />
             )}
           </div>

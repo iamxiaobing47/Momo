@@ -25,7 +25,7 @@ import type { CSSProperties, KeyboardEventHandler, ReactNode, Ref } from 'react'
 //   Enter（含 Ctrl/Cmd 直接应用）、方向键与退格删 chip——它的高亮 / 悬停 /
 //   回车共用一套全局下标（D-04，scripts/batch-tag-picker-groups.test.mts 守着）。
 //
-// v0.9.18 起侧栏的两个小浮层（TagSortMenu / TagFilterMenu）也走这里：排序那个
+// v0.9.18 起侧栏的小浮层（TagViewMenu / TagMatchMenu）也走这里：标签视图那个
 // 没有底栏（连 footerLeft 都不给 → 底栏整块不渲染），筛选那个只有 footerLeft。
 //
 // BUG-82d 起多接管一件：**焦点归还**。旧实现五个调用点的关闭路径（Esc / 遮罩 /
@@ -196,7 +196,7 @@ export function PopDialog({
       >
         {children}
 
-        {/* 底栏只在真有内容时渲染。排序浮层（TagSortMenu）没有任何底栏动作，
+        {/* 底栏只在真有内容时渲染。没有底栏动作的浮层（如部分菜单）整块不渲染；
             恒渲染会多出一条 min-height 54 的空白带——浮层看着像被截断了。 */}
         {(footerLeft !== undefined || footerActions !== undefined) && (
           <div className="momo-pop-foot">

@@ -14,7 +14,6 @@ import { date } from './date'
 import { dialog } from './dialog'
 import { errors } from './errors'
 import { heatmap } from './heatmap'
-import { location } from './location'
 import { meta } from './meta'
 import { panel } from './panel'
 import { review } from './review'
@@ -31,7 +30,6 @@ export const zh = {
   dialog,
   errors,
   heatmap,
-  location,
   meta,
   panel,
   review,

@@ -33,14 +33,11 @@ const CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/
 /** 白名单：允许保留中文的「非界面文案」字面量，按出现顺序说明理由 */
 const ALLOW = [
   { file: 'momo/types/prefs.ts', ctx: 'DEFAULT_BRAND_NAME', why: '落盘默认值（数据，不是文案）' },
-  { file: 'momo/locations/locRegions.ts', ctx: '*', why: '内置地名归属字典（专有名词数据，不本地化）' },
-  { file: 'momo/locations/locRoster.ts', ctx: '*', why: '世界城市名册（三语地名数据，专有名词，不本地化）' },
-  // 首次安装播种卡的内容（正文 / 标签 / 地点）：与 DEFAULT_BRAND_NAME 同一类——
+  // 首次安装播种卡的内容（正文 / 标签）：与 DEFAULT_BRAND_NAME 同一类——
   // 它是**写进用户 vault 的落盘内容**，不是渲染出来的界面文案，三语同一张卡
   // （2026-10-13 用户裁决）。它也不能住进 i18n：`i18n-glyph-guard` 挡的正是
   // 「ja 字典里混进简体专用字形」，「问候」当场就红（详见该文件头注释）。
   { file: 'momo/service/firstCard.ts', ctx: 'FIRST_CARD_TAG', why: '首次播种卡的落盘标签（数据，不是文案）' },
-  { file: 'momo/service/firstCard.ts', ctx: 'FIRST_CARD_LOCATION', why: '首次播种卡的落盘地点（名册正名，专有名词数据）' },
 ]
 // （原第二条白名单 `ExportSummary` 随导出功能整块移除：那个「导出-小记-*.md」
 //   文件名前缀已经不存在，白名单条目同步退场。）

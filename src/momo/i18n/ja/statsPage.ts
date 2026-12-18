@@ -24,9 +24,6 @@ export const statsPage = {
     month: (d: { axis: string; count: number }): string =>
       `すべてのノートへ · 絞り込み：${d.axis}（${d.count}件）`,
     tag: (path: string): string => `すべてのノートへ · 絞り込み：#${path}`,
-    /** 場所（v0.9.33。2026-10-01 夜から「すべてのノート」へ）：その場所を地点フィルタに
-     *  設定する（store の filterByLocation）——タグと同じ句式になった */
-    location: (label: string): string => `すべてのノートへ · 場所で絞り込み：${label}`,
     tagCountBin: (label: string): string => `すべてのノートへ · 絞り込み：${label}のタグ`,
     /** タグ数分布・0 段専用：ラベルが既に「タグなし」と名詞込みのため（BUG-13） */
     untagged: 'すべてのノートへ · 絞り込み：タグなし',
@@ -144,10 +141,6 @@ export const statsPage = {
     newTags: '新規タグ · 直近30日で初出現',
     coldTags: '冷えたタグ · 90日以上未更新',
     attachmentTrend: '添付の推移',
-    continentCoverage: '大陸ごとの件数',
-    newLocs: '新しい場所 · 30日以内に初めて行った',
-    coldLocs: '冷えた場所 · 90日以上行っていない',
-    recentLocs: '最近行った場所',
   },
 
   /** カードタイトル（設定ページの区画スイッチ一覧と同一の一份） */
@@ -162,10 +155,6 @@ export const statsPage = {
     records: '最長ノート',
     review: 'ふりかえり',
     attachments: '添付統計',
-    locScale: '足の広がり',
-    locRank: '場所ランキング',
-    locDist: 'ノートあたりの場所数',
-    locLifecycle: '場所のライフサイクル',
   },
 
   /** タグライフサイクルカード */
@@ -195,37 +184,6 @@ export const statsPage = {
     reviewed: 'ふりかえり済み',
     unreviewed: '未ふりかえり',
     coverage: 'カバー率',
-  },
-
-  /** ⑤ 場所グループ（v0.9.33）：足の広がり / ランキング / 場所数分布 / ライフサイクル */
-  loc: {
-    /** 四カード共通の空状態フッター：範囲内に場所が一つもない */
-    empty: '場所がまだありません',
-    /** 足の広がりカードの標量行 */
-    scale: {
-      locCount: '場所の総数',
-      country: '国',
-      continent: '大陸',
-      avgLocs: 'ノートあたりの場所数',
-      /** 件数と割合は呼び出し側で組み立てる（`3 件 · 75%`） */
-      noLoc: (d: { count: number; ratio: string }): string => `場所なし（${d.count} 件 · ${d.ratio}）`,
-    },
-    /** 場所ランキングカードの行値 */
-    rankValue: (count: number): string => `${count} 件`,
-    /** 場所のライフサイクルカード */
-    life: {
-      newNone: 'この30日新しい場所はありません',
-      coldNone: '90日以内に行っており、冷えた場所はありません',
-      recentNone: '場所がまだありません',
-      /** `3 件 · 最後に行ってから45日` */
-      coldValue: (d: { count: number; days: number }): string =>
-        `${d.count} 件 · 最後に行ってから${d.days}日`,
-      singleVisit: '一度きりの場所',
-      /** `2 / 8（25%）` */
-      singleVisitValue: (d: { count: number; total: number; ratio: string }): string =>
-        `${d.count} / ${d.total}（${d.ratio}）`,
-      top3: 'Top 3 集中度',
-    },
   },
 
   /** 添付統計カード */

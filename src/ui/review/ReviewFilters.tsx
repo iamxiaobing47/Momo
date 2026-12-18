@@ -30,15 +30,14 @@ import { collectActiveFilters } from '../shell/activeFilters'
 const noop = (): void => {}
 
 export function ReviewFilters(): React.JSX.Element | null {
-  // 订阅面与 FilterBar 一致（九个筛选字段 + 搜索 + 界面语言 + 标签显示名映射）：
-  // `search` 在这里要订——回显行是回顾档唯一交代它的地方；`lang` 也要订——地点胶囊
-  // 的文案按当前语言拼路径（同 FilterBar 那条 memo 依赖）。
-  const { filterDates, filterTags, filterLocations, untaggedOnly, filterHours, filterWeekdays, filterLength, filterTagCount, filterReviewed, search, tagByKey, lang } =
+  // 订阅面与 FilterBar 一致（筛选字段 + 搜索 + 界面语言 + 标签显示名映射）：
+  // `search` 在这里要订——回显行是回顾档唯一交代它的地方；`lang` 也要订——胶囊
+  // 文案走 copy 字典（同 FilterBar 那条 memo 依赖）。
+  const { filterDates, filterTags, untaggedOnly, filterHours, filterWeekdays, filterLength, filterTagCount, filterReviewed, search, tagByKey, lang } =
     useUi(
       useShallow((s) => ({
         filterDates: s.filterDates,
         filterTags: s.filterTags,
-        filterLocations: s.filterLocations,
         untaggedOnly: s.untaggedOnly,
         filterHours: s.filterHours,
         filterWeekdays: s.filterWeekdays,
@@ -61,7 +60,6 @@ export function ReviewFilters(): React.JSX.Element | null {
     const out = collectActiveFilters({
       filterDates,
       filterTags,
-      filterLocations,
       untaggedOnly,
       filterHours,
       filterWeekdays,
@@ -71,7 +69,6 @@ export function ReviewFilters(): React.JSX.Element | null {
       tagByKey,
       toggleFilterDate: noop,
       toggleTag: noop,
-      toggleLocation: noop,
       setUntaggedOnly: noop,
       clearDrill: noop,
     }).map((f) => ({ id: f.id, label: f.label }))
@@ -82,7 +79,6 @@ export function ReviewFilters(): React.JSX.Element | null {
   }, [
     filterDates,
     filterTags,
-    filterLocations,
     untaggedOnly,
     filterHours,
     filterWeekdays,

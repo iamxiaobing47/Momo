@@ -9,7 +9,7 @@
  * `import type` 指回 domain：**只取类型、运行时被擦除**，不构成 i18n ↔ types 的运行时循环
  * （types.ts 需要 copy 才能填这些表，两边只能靠 type-only 引用解开）。
  */
-import type { BrandIcon, ColorScheme, FontPackId, FontRole, StatsGroupKey, TagMatchMode, TagSortKey } from '../../types'
+import type { BrandIcon, CardColor, ColorScheme, FontPackId, FontRole, StatsGroupKey, TagMatchMode, TagSortKey } from '../../types'
 import type { TagAttachmentFilter, TagTimeFilter } from '../../tags'
 import { CHAR_BIN_UPPER } from '../../stats/constants'
 
@@ -32,7 +32,6 @@ export const meta = {
     output: '我的产出',
     rhythm: '记录节奏',
     tagSystem: '标签体系',
-    locations: '地点',
     content: '内容与回顾',
   } satisfies Record<StatsGroupKey, string>,
 
@@ -75,6 +74,17 @@ export const meta = {
     },
   } satisfies Record<ColorScheme, { name: string; desc: string }>,
 
+  /** 卡片标记色（2026-12-07）：固定六色，菜单色块的 aria-label 与读屏名。
+   *  键序 = CARD_COLORS 声明序（types/entry.ts），漏一个编译不过。 */
+  cardColor: {
+    yellow: '黄色',
+    orange: '橙色',
+    red: '红色',
+    green: '绿色',
+    blue: '蓝色',
+    purple: '紫色',
+  } satisfies Record<CardColor, string>,
+
   /** 左上角品牌图标名（形状由 icons.tsx 的 PATHS 决定；设置页是一格一枚的形状选择器，
    *  名字一律短——「默认」不写进名字里，leaf 排第一即是默认） */
   brandIcon: {
@@ -115,7 +125,6 @@ export const meta = {
 
   /** 每条 Momo 地点数的四档（v0.9.33，与 locCountBuckets 下标一一对应）；
    *  0 档自含「无地点」，与 tagCountBin[0] 同款句式 */
-  locCountBin: ['无地点', '1 个', '2 个', '3 个及以上'],
 
   /** 侧栏标签区的排序键名（v0.9.18）。排序浮层按 TAG_SORT_KEYS 的顺序渲染 */
   tagSort: {

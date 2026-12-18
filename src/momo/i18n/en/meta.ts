@@ -3,7 +3,7 @@
  * stats group names…). Declared with `Record<enum, …>` so that adding an enum
  * member without copy fails to compile.
  */
-import type { BrandIcon, ColorScheme, FontPackId, FontRole, StatsGroupKey, TagMatchMode, TagSortKey } from '../../types'
+import type { BrandIcon, CardColor, ColorScheme, FontPackId, FontRole, StatsGroupKey, TagMatchMode, TagSortKey } from '../../types'
 import type { TagAttachmentFilter, TagTimeFilter } from '../../tags'
 import { CHAR_BIN_UPPER } from '../../stats/constants'
 
@@ -27,7 +27,6 @@ export const meta = {
     output: 'My output',
     rhythm: 'Recording rhythm',
     tagSystem: 'Tag system',
-    locations: 'Locations',
     content: 'Content & review',
   } satisfies Record<StatsGroupKey, string>,
 
@@ -56,6 +55,16 @@ export const meta = {
       desc: 'Charcoal base, light text, amber theme (dark mode).',
     },
   } satisfies Record<ColorScheme, { name: string; desc: string }>,
+
+  /** Card mark colors (2026-12-07): fixed six-color palette, read by the swatch menu. */
+  cardColor: {
+    yellow: 'Yellow',
+    orange: 'Orange',
+    red: 'Red',
+    green: 'Green',
+    blue: 'Blue',
+    purple: 'Purple',
+  } satisfies Record<CardColor, string>,
 
   /** Brand icon names (shape picker in settings; kept short) */
   brandIcon: {
@@ -97,7 +106,6 @@ export const meta = {
   tagCountBin: ['No tags', '1 tag', '2 tags', '3+ tags'],
 
   /** Locations per note, four bins (v0.9.33, index-aligned with locCountBuckets) */
-  locCountBin: ['No locations', '1 location', '2 locations', '3+ locations'],
 
   /** Sidebar tag sort keys (v0.9.18). The popover renders them in TAG_SORT_KEYS order */
   tagSort: {

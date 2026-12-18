@@ -1,6 +1,4 @@
-import { normalizeTags, tagKey } from '../tags'
-import { isValidLatLon, type LatLon } from '../locations'
-import { isValidLocRegion, type LocRegion } from '../locations'
+import { isTagAncestor, normalizeTags, tagKey } from '../tags'
 import { CONFIGURABLE_ICON_NAMES, LUCIDE_ID_SET, type IconOverrides } from '../icons'
 import { truncateChars } from '../core'
 import {
@@ -14,11 +12,8 @@ import {
   CUSTOM_CSS_MAX,
   COLOR_SCHEMES,
   DEFAULT_BRAND_NAME,
+  DEFAULT_CARD_SHARE_CONTENT,
   DEFAULT_DENSITY_VIEWS,
-  DEFAULT_GLOBE_EARTH,
-  DEFAULT_LOC_LEVEL,
-  DEFAULT_LOC_TREE_EXPAND,
-  DEFAULT_NEW_NOTE_LOCATIONS,
   DEFAULT_REVIEW_MODE,
   DEFAULT_SECTIONS,
   DEFAULT_STATS_SECTIONS,
@@ -28,13 +23,16 @@ import {
   FONT_ROLE_PREFIX,
   READABLE_FONT_ROLES,
   FONT_VALUE_MAX,
-  GLOBE_EARTHS,
-  HEATMAP_MONTHS,
   LANG_PREFS,
-  LOC_LEVELS,
-  LOC_TREE_EXPANDS,
   REVIEW_COUNT,
   REVIEW_MODES,
+  REVIEWED_FILTERS,
+  SAVED_FILTERS_MAX,
+  SAVED_FILTER_NAME_MAX,
+  SAVED_FILTER_SEARCH_MAX,
+  SAVED_FILTER_DATES_MAX,
+  SAVED_FILTER_TAGS_MAX,
+  SAVED_FILTER_ID_MAX,
   SIDEBAR_WIDTH,
   SORT_MODES,
   STATS_RANGES,
@@ -47,15 +45,15 @@ import {
   WARM_RATIOS,
   isDensity,
   type BrandIcon,
+  type CardShareContent,
   type CardStamp,
   type ColorScheme,
   type Density,
   type DensityViewPref,
-  type GlobeEarth,
+  type FilterRange,
   type LangPref,
-  type LocLevel,
-  type LocationPosition,
-  type LocTreeExpand,
+  type SavedFilter,
+  type SavedFilterSnapshot,
   type SidebarSections,
   type SortMode,
   type StatsRange,
@@ -68,7 +66,7 @@ import {
   type WarmRatio,
 } from './prefs'
 import type { ReviewMode } from '../review/review'
-import { DEFAULT_SETTINGS, type MomoSettings, type TrashRecord } from './entry'
+import { DEFAULT_SETTINGS, CARD_COLORS, type CardColor, type MomoSettings, type TrashRecord } from './entry'
 import { boolOf, clampNumber, enumOr, pickEnum, sanitizeTable, uniqueList } from './sanitizeKit'
 
 // data.json 的**逐字段兜底**：每一个 sanitize 只回答「这个字段盘上是脏的怎么办」。
@@ -97,11 +95,7 @@ export const sanitizeDensity: (value: unknown) => Density = enumOr(DENSITIES, 'l
  *    将来加一档视图时，老用户的盘上数组缺这一条——补上它，新档就像默认一样
  *    出现在顶栏，而不是要用户先去设置页把它找出来；
  * ② **至少一档密度开着**：全关会让顶栏那排视图一个按钮都不剩（列表页就再没有
- *    切视图的入口），所以全关时整体回默认（全开）而不是留一个空分段。2026-10-09
- *    起这条从「至少一项」收紧成「至少一档**密度**」：星球 / 地点分组是 `locView`
- *    的两种呈现，进得去出不来——`DensitySegmented` 的 onChange 里，离开地点视图
- *    只能靠「点任何一档密度」。密度档全关时顶栏只剩那两颗，点进去就再也回不到
- *    常规卡片流，「现在看的是什么」没有出口；
+ *    切视图的入口），所以全关时整体回默认（全开）而不是留一个空分段。
  * ③ **脏值整体回默认**：不是数组（旧 data.json 没这个键 / 手改坏）→ 回默认，
  *    升级后行为与升级前逐像素一致；
  * ④ 空数组同样落到 ①：补齐全部档 = 默认。
@@ -164,17 +158,6 @@ export const sanitizeTagMatch: (value: unknown) => TagMatchMode = enumOr(TAG_MAT
  */
 export const sanitizeReviewMode: (value: unknown) => ReviewMode = enumOr(REVIEW_MODES, DEFAULT_REVIEW_MODE)
 
-/**
- * 新建笔记带不带空 `locations` 字段的兜底（v0.9.28）：只认布尔，其余（旧
- * data.json 没这个键 / 手改坏）一律回默认（开）。
- *
- * 默认开 = 新点「写点什么」建出来的笔记就带着 `locations: []`；**脏值回落默认**
- * 不改变读侧行为（locationsOf 对缺省与空数组一视同仁），只改新建时的 frontmatter
- * 长相，所以回默认是安全的一侧。
- */
-export const sanitizeNewNoteLocations: (value: unknown) => boolean = (value: unknown): boolean =>
-  boolOf(value, DEFAULT_NEW_NOTE_LOCATIONS)
-
 /** 只认布尔值，缺省项回退默认（旧 data.json / 脏数据兜底） */
 export function sanitizeSections(value: unknown): SidebarSections {
   const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
@@ -198,10 +181,6 @@ export function sanitizeStatsSections(value: unknown): StatsSections {
 /** 随机回顾每批条数的兜底钳制 */
 export const clampReviewCount = (value: unknown): number =>
   clampNumber(value, REVIEW_COUNT.min, REVIEW_COUNT.max, REVIEW_COUNT.default)
-
-/** 热力图月数的兜底钳制 */
-export const clampHeatmapMonths = (value: unknown): number =>
-  clampNumber(value, HEATMAP_MONTHS.min, HEATMAP_MONTHS.max, HEATMAP_MONTHS.default)
 
 /** 只认合法枚举，脏数据回 'all'（旧 data.json 无此字段 → 默认全部） */
 export const sanitizeStatsRange: (value: unknown) => StatsRange = enumOr(STATS_RANGES, 'all')
@@ -528,12 +507,19 @@ export function sanitizeTagPosition(value: unknown): TagPosition {
 }
 
 /**
- * 地点标签位置 sanitize（2026-10-01 从 tagPosition 拆出）：只认合法枚举。
- * 旧 data.json 没有 locPosition → 回 'meta'（拆分前地点 pill 一直在 meta 行，
- * 升级后观感逐像素不变）。
+ * 分享图片内容开关（`prefs.shareContent`）的兜底：文字固定为开，标签 / 日期
+ * 各自只认布尔，缺键 / 脏值回默认。整段不是对象时整体回默认，不连坐。
  */
-export function sanitizeLocPosition(value: unknown): LocationPosition {
-  return value === 'bottom' ? 'bottom' : 'meta'
+export function sanitizeCardShareContent(value: unknown): CardShareContent {
+  const raw =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {}
+  return {
+    text: true,
+    tags: boolOf(raw.tags, DEFAULT_CARD_SHARE_CONTENT.tags),
+    date: boolOf(raw.date, DEFAULT_CARD_SHARE_CONTENT.date),
+  }
 }
 
 /** 视觉微调三档 sanitize：只认合法枚举，脏数据 / 旧 data.json 回 md（设计稿原值） */
@@ -541,6 +527,13 @@ export const sanitizeUiScale: (value: unknown) => UiScale = enumOr(UI_SCALES, 'm
 
 /** 卡片日期粒度 sanitize：脏数据 / 旧 data.json 回 auto（默认行为） */
 export const sanitizeCardStamp: (value: unknown) => CardStamp = enumOr(CARD_STAMPS, 'auto')
+
+/** 卡片标记色（frontmatter `momoColor`）的读侧白名单：只认六个固定色号，
+ *  缺键 / 脏值 / 老文件一律当「无标记」（空串）——不把用户手写的别的颜色名
+ *  静默映射成某个近似的合法色。 */
+export function sanitizeCardColor(value: unknown): CardColor | '' {
+  return pickEnum(CARD_COLORS, value) ?? ''
+}
 
 /** 正文预热比例 sanitize：脏数据 / 旧 data.json 回 half（v0.9.13 起写死的行为） */
 export const sanitizeWarmRatio: (value: unknown) => WarmRatio = enumOr(WARM_RATIOS, 'half')
@@ -745,85 +738,89 @@ export function normalizePinnedTags(value: unknown): string[] {
   return normalizeTags(value.filter((t): t is string => typeof t === 'string')).map(tagKey)
 }
 
-/** 用户手填地点坐标的条数上限（与 PINNED_NOTES_MAX 同一类纪律）：地点名本身受
- *  normalizeLocations 的 ≤20 字约束，但全库去重后的地点仍可能成百上千，没上限的
- *  话每次加载原样进内存、每次 persist 原样写回，data.json 体积只增不减。 */
-export const LOC_COORDS_MAX = 500
+const SAVED_FILTER_ID_RE = /^[A-Za-z0-9_-]+$/
 
-/**
- * 用户手填的地点坐标（F7 星球视图，v0.9.25）：只保留「非空地点名 → 合法经纬度」
- * 的项。三道闸门与 sanitizeSeen / sanitizeTrash 同一套思路：
- * - 数组 / 非对象一律回空（`Object.entries(['a'])` 会把下标 "0" 当键）；
- * - `__proto__` / 空名跳过（JSON.parse 会把它解析成自有键，直接赋值又会命中
- *   setter 而静默丢失，见 sanitizeTrash 的同类注释）；
- * - 值过 isValidLatLon（形状 / NaN / 越界都算脏），并**吸合到两位小数**——
- *   精度口径见 locations/locCoords.ts 文件头（≈1km 级，锚点足够；秒级的输入成本不值）。
- * 脏项**整条丢**而不是整表作废：手改 data.json 改坏一行，不该让其他地点连坐。
- * 旧 data.json 没有这个键 → 空映射（无手填，星球只用内置字典）。
- */
-export function sanitizeLocCoords(value: unknown): Record<string, LatLon> {
-  return sanitizeTable<LatLon>(
-    value,
-    (name, coord) => {
-      if (!isValidLatLon(coord)) return null
-      return [name, [Math.round(coord[0] * 100) / 100, Math.round(coord[1] * 100) / 100]]
-    },
-    LOC_COORDS_MAX,
-  )
+function sanitizeFilterRange(value: unknown): FilterRange | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const raw = value as Record<string, unknown>
+  const min = raw.min
+  const max = raw.max
+  if (typeof min !== 'number' || typeof max !== 'number') return null
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min) return null
+  return { min, max }
 }
 
-/** 用户手填地点大洲 / 国家的条数上限：与 LOC_COORDS_MAX 同一条纪律（见那边注释） */
-export const LOC_REGIONS_MAX = 500
-
-/**
- * 用户手填的地点大洲 / 国家（v0.9.30）：只保留「非空地点名 → 合法大洲 / 国家对」
- * 的项。与 sanitizeLocCoords 同一套思路（脏项整条丢，不连坐），三处差别：
- * - 值过 isValidLocRegion（两项都得是字符串），并**逐项 trim**；
- * - 两项全空的项**整条丢**（等于没填，留着只会让设置页多一行空行）；
- * - **两项同值的项整条丢**（如 `['中国', '中国']`）：把国家名同时填进大洲那一格
- *   是脏输入，`country` 档会产出与内置 `'亚洲\u0000中国'` 不一致的一节组键
- *   `'中国'`，把同一国家拆成两个组头（BUG-71b）。与「两项全空」同一种处置，
- *   该地点回落到内置字典或无归属；
- * - 不设「至少填一项」的闸——只填大洲（`['亚洲', '']`）是合法输入：那一级
- *   分组时国家环被跳过，见 locations/locations.ts 的 locPartsOf。
- */
-export function sanitizeLocRegions(value: unknown): Record<string, LocRegion> {
-  return sanitizeTable<LocRegion>(
-    value,
-    (name, region) => {
-      if (!isValidLocRegion(region)) return null
-      const continent = region[0].trim()
-      const country = region[1].trim()
-      if (continent === '' && country === '') return null
-      // 两项同值 = 脏输入（国家占了大洲那一格），整条丢；见上方注释。
-      if (continent !== '' && continent === country) return null
-      return [name, [continent, country]]
-    },
-    LOC_REGIONS_MAX,
-  )
+function sanitizeIntegerList(value: unknown, min: number, max: number): number[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<number>()
+  const out: number[] = []
+  for (const item of value) {
+    if (typeof item !== 'number' || !Number.isInteger(item) || item < min || item > max || seen.has(item)) continue
+    seen.add(item)
+    out.push(item)
+  }
+  return out
 }
 
-/** 地点层级的归一：白名单外（含脏值 / 缺省）一律回默认档 `name`（= 升级前 + 前缀） */
-export const sanitizeLocLevel: (value: unknown) => LocLevel = enumOr(LOC_LEVELS, DEFAULT_LOC_LEVEL)
+function sanitizeSavedFilterSnapshot(value: unknown): SavedFilterSnapshot | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const raw = value as Record<string, unknown>
+  const filterDates: string[] = []
+  const seenDays = new Set<string>()
+  if (Array.isArray(raw.filterDates)) {
+    for (const item of raw.filterDates) {
+      const day = sanitizeStatsDay(item)
+      if (!day || seenDays.has(day)) continue
+      seenDays.add(day)
+      filterDates.push(day)
+      if (filterDates.length >= SAVED_FILTER_DATES_MAX) break
+    }
+  }
+  // 与 toggleTag 同一不变量：已选集合里不保留祖先/后代关系，只留最深选择。
+  const filterTags = normalizePinnedTags(raw.filterTags)
+    .slice(0, SAVED_FILTER_TAGS_MAX)
+    .filter((_key, index, all) => !all.some((other, i) => i !== index && isTagAncestor(_key, other)))
+  const untaggedOnly = boolOf(raw.untaggedOnly, false) && filterDates.length === 0 && filterTags.length === 0
+  return {
+    search: typeof raw.search === 'string' ? truncateChars(raw.search, SAVED_FILTER_SEARCH_MAX) : '',
+    filterDates,
+    filterTags,
+    untaggedOnly,
+    filterHours: sanitizeIntegerList(raw.filterHours, 0, 23),
+    filterWeekdays: sanitizeIntegerList(raw.filterWeekdays, 0, 6),
+    filterLength: sanitizeFilterRange(raw.filterLength),
+    filterTagCount: sanitizeFilterRange(raw.filterTagCount),
+    filterReviewed: pickEnum(REVIEWED_FILTERS, raw.filterReviewed),
+    sortMode: sanitizeSortMode(raw.sortMode, undefined),
+    tagMatchMode: sanitizeTagMatch(raw.tagMatchMode),
+  }
+}
 
-/** 侧栏「全部地点」树展开方式的归一：白名单外（含脏值 / 缺省）一律回 `all`
- *  （全展开不画 twisty = 升级前那棵树的行为，老盘读侧零变化） */
-export const sanitizeLocTreeExpand: (value: unknown) => LocTreeExpand = enumOr(
-  LOC_TREE_EXPANDS,
-  DEFAULT_LOC_TREE_EXPAND,
-)
-
-/** 星球外观的归一（2026-10-05）：白名单外（含脏值 / 缺省）一律回 `night`。
- *  不大小写宽容、不接受同义词——`'Day'` / `'sun'` 都算脏值回默认：宁可画夜地球，
- *  也不要因为一个手改的字符串让球在「有图 / 没图」之间摇摆。 */
-export const sanitizeGlobeEarth: (value: unknown) => GlobeEarth = enumOr(GLOBE_EARTHS, DEFAULT_GLOBE_EARTH)
+/** 命名筛选方案：坏条目单独丢弃；数量、名称与各筛选维度都有上限。 */
+export function sanitizeSavedFilters(value: unknown): SavedFilter[] {
+  if (!Array.isArray(value)) return []
+  const out: SavedFilter[] = []
+  const seenIds = new Set<string>()
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const raw = item as Record<string, unknown>
+    const id = typeof raw.id === 'string' && raw.id.length <= SAVED_FILTER_ID_MAX && SAVED_FILTER_ID_RE.test(raw.id) ? raw.id : ''
+    const name = typeof raw.name === 'string' ? truncateChars(raw.name.trim(), SAVED_FILTER_NAME_MAX) : ''
+    const filter = sanitizeSavedFilterSnapshot(raw.filter)
+    if (!id || seenIds.has(id) || !name || !filter) continue
+    seenIds.add(id)
+    out.push({ id, name, filter })
+    if (out.length >= SAVED_FILTERS_MAX) break
+  }
+  return out
+}
 
 /** 可覆写的语义图标名集合（sanitize 的键白名单；37 个，leaf 品牌位不在内） */
 const ICON_OVERRIDE_KEYS: ReadonlySet<string> = new Set<string>(CONFIGURABLE_ICON_NAMES)
 
 /**
  * 语义图标覆写表的归一（v0.9.36「每个图标可配置」）：只保留
- * 「合法语义名 → 库里存在的 id」的项。与 sanitizeLocCoords / sanitizeSeen
+ * 「合法语义名 → 库里存在的 id」的项。与 sanitizeSeen
  * 同一套思路（三道闸门），三处差别：
  * - **键也要过白名单**：合法键只有 CONFIGURABLE_ICON_NAMES（37 个，`leaf`
  *   品牌位有自己的配置体系，不进本系统）；`__proto__` / 空名自然被挡；

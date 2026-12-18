@@ -1,10 +1,9 @@
 import { copy } from '../../momo/i18n'
 import type { MomoEntry, SidebarSections } from '../../momo/types'
 import type { TagNode } from '../../momo/tags'
-import type { LocTreeNode } from '../../momo/locations'
 import { Heatmap } from '../calendar/Heatmap'
+import { SavedFilters } from '../savedFilters/SavedFilters'
 import { TagTree } from '../tags/TagTree'
-import { LocTreeSection } from '../locations/tree/LocTreeSection'
 import type { MainMode } from '../store/types'
 import type { IconName } from '../shared/icons'
 
@@ -38,8 +37,6 @@ export interface SidebarSectionData {
   tagTree: TagNode[]
   /** 全库条目：标签树的时间 / 附件筛选要**逐条目**判（BUG-110c 起节点聚合值不参与筛） */
   entries: readonly MomoEntry[]
-  /** 地点层级树（v0.9.31）：buildLocTree，侧栏「全部地点」区块的数据源 */
-  locTree: readonly LocTreeNode[]
 }
 
 /** 菜单项（.momo-menu 里的一颗按钮） */
@@ -57,7 +54,7 @@ export interface SidebarSlotNav {
   icon: IconName
 }
 
-/** 可开关区块（速览三格 / 活跃度 / 标签树 / 全部地点） */
+/** 可开关区块（速览三格 / 活跃度 / 标签树） */
 export interface SidebarSlotSection {
   kind: 'section'
   /** 显隐开关（prefs.sections 的键） */
@@ -65,12 +62,11 @@ export interface SidebarSlotSection {
   /** 渲染在导航菜单（.momo-menu）下方。v0.5 版面里只有标签树在菜单下方，
    *  缺省 = 菜单上方。新增区块按想落的位置打这个标记。 */
   afterNav?: boolean
-  /** 这块里的控件会改列表筛选（活跃度点日期 / 地点树 / 标签树）。回顾档下这类区块整块
+  /** 这块里的控件会改列表筛选（活跃度点日期 / 标签树）。回顾档下这类区块整块
    *  锁住并给一句说明（BUG-123b：回顾批次是进档那一刻的快照，筛选变了它不重抽——
    *  不锁的话用户点了没反应，退出回顾列表才突然被筛） */
   filters?: true
-  /** 区块 JSX（类名 / 文案与改造前逐字一致）。允许返回 null：「全部地点」树
-   *  0 地点时连外壳一起不渲染（空 wrapper 会留一道孤零零的顶线）。 */
+  /** 区块 JSX（类名 / 文案与改造前逐字一致）。允许返回 null。 */
   render: (data: SidebarSectionData) => React.JSX.Element | null
 }
 
@@ -117,27 +113,15 @@ const _SIDEBAR_SLOTS = [
   { kind: 'nav', mode: 'review', section: 'review', label: () => copy.panel.nav.review, icon: 'shuffle' },
   { kind: 'nav', mode: 'stats', section: 'stats', label: () => copy.panel.nav.stats, icon: 'chart' },
   { kind: 'nav', mode: 'trash', section: 'trash', label: () => copy.panel.nav.trash, icon: 'trash' },
-  // —— 菜单下方：「全部地点」层级树 → 标签树 ——
-  //    地点树紧跟回收站（用户点名的位置），标签树仍是最后一块。两个 afterNav
-  //    区块的相对顺序 = 数组顺序，别为了「标签更重要」把地点树挪到它下面。
-  //    2026-10-01 晚起它**常驻**（与「全部标签」同门槛：sections 开关管显隐），
-  //    地点筛选在回收站页也吃，那里同样需要入口。
+  // —— 菜单下方：命名筛选方案 + 标签树 ——
+  //    方案是用户自定义导航，点一份会回列表，因此不设 filters 锁；标签树仍只筛当前列表。
   {
     kind: 'section',
-    id: 'locations',
+    id: 'savedFilters',
     afterNav: true,
-    filters: true,
-    // 0 个地点连外壳一起不渲染：空 wrapper 会留下一道孤零零的顶线（组件内部
-    // 的 nodes.length 守卫只挡内容，挡不住这条 margin + border-top）
-    render: (d) =>
-      d.locTree.length === 0 ? null : (
-        <div className="momo-sidebar-section momo-locs-section">
-          <LocTreeSection nodes={d.locTree} />
-        </div>
-      ),
+    render: (): React.JSX.Element | null => <SavedFilters />,
   },
-  // —— 菜单下方：标签树（置顶区 + 标签树强相关绑成一项开关；它不再是唯一 afterNav
-//    区块——「全部地点」树 v0.9.31 ④ 起也挂在菜单下，见上一条）——
+  //    标签树是菜单下方另一块（置顶区 + 标签树强相关绑成一项开关）。
   {
     kind: 'section',
     id: 'tags',
@@ -185,8 +169,8 @@ export type _EveryModeHasNavItem = _AssertNever<_ModesWithoutNavItem>
 
 /**
  * 编译期守卫二：SidebarSections 的每个键都必须有归属——section 块的 id
- * （quickStats / heatmap / locations / tags）或 nav 项的 section（review / stats / trash；
- * 「全部笔记 / 地点」常驻无键）。一张表里漏一个键，下一行的约束就不满足。
+ * （quickStats / heatmap / savedFilters / tags）或 nav 项的 section（review / stats / trash；
+ * 「全部笔记」常驻无键）。一张表里漏一个键，下一行的约束就不满足。
  * 防「加了开关却没人渲染，设置里拨不动」。
  * `export` 同为消掉 unused 报告（本仓 eslint 按 `^_` 忽略，评审平台那份不忽略）：
  * 导出即「被使用」，漏归属照旧编译不过。守卫本身一字未动。

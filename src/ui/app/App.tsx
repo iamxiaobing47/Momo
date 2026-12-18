@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useUi } from '../store'
@@ -11,8 +11,6 @@ import { useAppSession } from '../hooks/useAppSession'
 import { usePanelUpkeep } from '../hooks/usePanelUpkeep'
 import { useFabHeightVar } from '../hooks/useFabHeightVar'
 import { useViewAnchorSync } from '../hooks/useViewAnchorSync'
-import { pickedLocEntries } from '../locations/picker/rows'
-import { warmGlobeAssets } from '../globe/globePrewarm'
 import type { ViewId } from '../../momo/types'
 
 /**
@@ -54,7 +52,7 @@ export function App() {
    * （`pinned`，标签身份键）是两件互不相干的事，字段也不共用。
    */
   const pinnedNotes = useUi((s) => s.pinnedNotes)
-  // 九个筛选状态：喂派生链的依赖（hooks/useListDerivations）与深夜门禁
+  // 九个筛选状态 + 搜索草稿重置代号：喂派生链的依赖（hooks/useListDerivations）与深夜门禁
   const filters = useAppFilters()
   /**
    * P06：App 的 store selector 收敛（AGENTS.md §5「App 侧 useUi 控制在 15 个以内」）。
@@ -82,29 +80,16 @@ export function App() {
       toggleTagPicker: s.toggleTagPicker,
       closeTagPicker: s.closeTagPicker,
       setSelected: s.setSelected,
-      // 地点（F3/F4）：单卡编辑弹层 + 批量「设地点」弹层（store 的 location slice）；
-      // setLocView = 退出星球 / 分组档回常规卡片流（地点空态的次按钮走它）
-      toggleLocPicker: s.toggleLocPicker,
-      closeLocPicker: s.closeLocPicker,
-      closeLocEditor: s.closeLocEditor,
-      setLocView: s.setLocView,
     })),
   )
   // 多选会话态的**状态**（不是动作）：selectMode 决定根节点 class / 批量条 / 顶栏控件，
   // selected.size 是批量条上的计数，tagPicker 是弹层。挑一个勾选就会变的量单独成组，
   // 与上面几乎不变的筛选字段分开——否则频繁字段会拖着整组一起重算。
-  // 两个地点弹层（locEditor / locPicker）跟着同一组：它们开合同样是会话态，
-  // 且勾选操作不会碰它们（弹层开着时勾选别的卡不影响已开的弹层）。
-  // `selected`（整份 Set）也在这里：批量条「移除地点」的置灰判据要按**身份**问
-  // 「选中的这批里有没有地点」，只数得出一条数（size）答不了这个问题。
   const selectState = useUi(
     useShallow((s) => ({
       selectMode: s.selectMode,
       selectedCount: s.selected.size,
-      selected: s.selected,
       tagPicker: s.tagPicker,
-      locEditor: s.locEditor,
-      locPicker: s.locPicker,
     })),
   )
   // 回顾会话字段：reviewBatch / reviewMode / 回调（App 内不读 reviewIndex，见 N01）
@@ -116,27 +101,10 @@ export function App() {
       newReviewBatch: s.newReviewBatch,
     })),
   )
-  // 星球视图（F7；2026-10-01 起是「全部笔记」的一档视图）住进 useListDerivations
-  // （与 locGroups / locAnchors 同一条「App 派生 / 分发」的故事，也省一个 useUi
-  // 调用点——AGENTS.md §5 的 15 个是顶格的），这里原样传给 CardFlow：它保持
-  // 纯 props，不自己摸 store。
 
-  const { setSearch, setPrefs, selectAll, setLocView } = actions
-  const { selectMode, selectedCount, selected, tagPicker, locEditor, locPicker } = selectState
+  const { setSearch, setPrefs, selectAll } = actions
+  const { selectMode, selectedCount, tagPicker } = selectState
   const { reviewBatch } = reviewPrefs
-
-  // 星球档「只显示地球、点了地点才出笔记」的判据（2026-10-01 用户裁定）：
-  // 从已订阅的 filters 里取地点筛选有无，不另起一个 useUi 调用点（§5 的 15 个是顶格）。
-  const locFilterActive = filters.filterLocations.length > 0
-
-  /** 批量条「移除地点」的置灰判据：选中的这批里**一条地点都没有**时，摘谁都是空操作。
-   *  原先是弹层头部「移除」分段那一侧置灰（F6「有选中地点时」）——分段随两颗入口
-   *  按钮撤掉后，这条判据挪到按钮自己身上。投影复用弹层的 pickedLocEntries，
-   *  别在这里写第二份「path → entry」。 */
-  const locRemovable = useMemo(
-    () => pickedLocEntries(entries, selected).some((e) => e.locations.length > 0),
-    [entries, selected],
-  )
 
   // P05：搜索输入 100ms 防抖（AGENTS.md §5）。打字手感走草稿机（显示不等），
   // 真正昂贵的 matched() + sort + dateGroups 只在停顿 100ms 后跑一次。
@@ -144,11 +112,17 @@ export function App() {
   // 那些路径一律走 store，草稿机以 store 为准（清掉未提交的草稿）。
   const searchDraftRef = useRef<SearchDraft | null>(null)
   if (searchDraftRef.current === null) searchDraftRef.current = createSearchDraft(filters.search, (v) => setSearch(v))
+  const searchDraftEpochRef = useRef(filters.searchDraftEpoch)
   const [searchInput, setSearchInput] = useState(searchDraftRef.current.input)
+  // 任何外部筛选替换都以 store 为准：清掉未提交草稿。依赖整份筛选快照而不只是
+  // search——应用同值筛选方案时 search 字符串不变，但数组/区间引用会换；epoch 则
+  // 告诉草稿机这次同值改写是外部应用，不是自己的提交回声。
   useEffect(() => {
-    searchDraftRef.current?.sync(filters.search)
+    const force = searchDraftEpochRef.current !== filters.searchDraftEpoch
+    searchDraftEpochRef.current = filters.searchDraftEpoch
+    searchDraftRef.current?.sync(filters.search, force)
     setSearchInput(searchDraftRef.current?.input ?? '')
-  }, [filters.search, setSearch])
+  }, [filters, setSearch])
   // 卸载：撤销排着的那一轮提交。timer 挂在 window 上，组件拆了照样 fire 进 store 单例
   // （useUi 是插件级），被放弃的搜索词会在下次打开时复现（BUG-106 ②）。单开 effect 是因为
   // 上面那个的 cleanup 在每次 filters.search 变化时也会跑，在那儿 cancel 会误杀回声时刻的在途输入。
@@ -174,9 +148,8 @@ export function App() {
   })
   // ③ 批量条实测高度 → --momo-fab-h
   useFabHeightVar(appRef, fabRef, selectMode, mode, lang)
-  // ④ 派生链：matched → 排序 → 置顶 → list → 日期 / 地点分组 + hover 预热
-  //  （locView 也在这条链上：全部笔记的地点视图档位，见 useListDerivations）
-  const { list, pinnedList, dateGroups, locGroups, locAnchors, locTree, locView, warmVisibleBodies } = useListDerivations({
+  // ④ 派生链：matched → 排序 → 置顶 → list → 日期分组 + hover 预热
+  const { list, pinnedList, dateGroups, warmVisibleBodies } = useListDerivations({
     sortMode,
     entries,
     pinnedNotes,
@@ -201,17 +174,14 @@ export function App() {
   // 「松手才提交」变成「拖拽中 App 一重渲就提交」（BUG-11 的另一半防御）
   const commitSidebarWidth = useCallback((width: number) => setPrefs({ sidebarWidth: width }), [setPrefs])
 
-  // 视图分段的**意图期**（悬停 / 键盘聚焦某一档，早于点击）两笔预热：
-  //   ① 正文渲染缓存——治「切过去内容逐个蹦出来」，比例走 prefs.warmRatio；
-  //   ② 星球档专属：贴图六面 + globe3d.js 预装载——治「首次进星球黑卡一拍」
-  //      （GlobeStage 挂载时才并行装载、第一帧要等两边；两个装载器模块级缓存，
-  //      重复调用返回同一个 Promise，预热幂等，见 globePrewarm 文件头）。
+  // 视图分段的**意图期**（悬停 / 键盘聚焦某一档，早于点击）：
+  //   正文渲染缓存——治「切过去内容逐个蹦出来」，比例走 prefs.warmRatio。
   // 带上档位是这次接线的一部分：Segmented 的 onIntent 从「容器级悬停」改成
   // 「每颗按钮的悬停 / 聚焦 + 档位」，键盘路径由此补上（原来 focus 不进意图）。
   const onDensityIntent = useCallback(
     (view: ViewId): void => {
+      void view
       warmVisibleBodies()
-      if (view === 'globe') warmGlobeAssets()
     },
     [warmVisibleBodies],
   )
@@ -250,11 +220,6 @@ export function App() {
         list={list}
         pinnedList={pinnedList}
         dateGroups={dateGroups}
-        locGroups={locGroups}
-        locAnchors={locAnchors}
-        locTree={locTree}
-        locView={locView}
-        locFilterActive={locFilterActive}
         chrome={chrome}
         selectMode={selectMode}
         selectedCount={selectedCount}
@@ -263,9 +228,6 @@ export function App() {
         searchRef={searchRef}
         visibleCount={visibleEntries.length}
         tagPicker={tagPicker}
-        locEditor={locEditor}
-        locPicker={locPicker}
-        locRemovable={locRemovable}
         appRef={appRef}
         fabRef={fabRef}
         onMode={session.goMode}
@@ -274,14 +236,10 @@ export function App() {
         onEnterSelectMode={session.enterSelectMode}
         onExitSelectMode={session.exitSelectMode}
         onCloseTagPicker={actions.closeTagPicker}
-        onCloseLocEditor={actions.closeLocEditor}
         onDensityIntent={onDensityIntent}
-        onBackToAll={() => setLocView('off')}
         onClearFilters={actions.clearFilters}
         onDeleteSelected={() => void session.deleteSelected()}
         onToggleTagPicker={actions.toggleTagPicker}
-        onToggleLocPicker={actions.toggleLocPicker}
-        onCloseLocPicker={actions.closeLocPicker}
         onCommitWidth={commitSidebarWidth}
       />
     </AppShell>

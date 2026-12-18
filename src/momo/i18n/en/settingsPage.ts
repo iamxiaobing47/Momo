@@ -8,7 +8,7 @@
  * internal reasons and migration history, and pointers made elsewhere too. The
  * honest "what happens when you turn this off" notes stay.
  */
-import type { GlobeEarth, MomoData, ViewId } from '../../types'
+import type { MomoData, ViewId } from '../../types'
 import { CARD_FONT_SIZE, CARD_RADIUS, CARD_TITLE_SIZE, TITLE_MAX, type UiScale, type WarmRatio } from '../../types'
 
 /** Stats section keys (= prefs.statsSections keys) */
@@ -91,7 +91,6 @@ export const settingsPage = {
       body: 'Walked along the riverbank for a long time, the wind…\nThe street lamps came on one by one, stretching the shadows out.',
       bodyShort: 'The first coffee of the morning is still too hot.',
       tags: ['walk', 'city'],
-      geo: { continent: 'Asia', country: 'China', place: 'Beijing' },
     },
   },
 
@@ -99,6 +98,7 @@ export const settingsPage = {
   nav: {
     paths: 'File paths',
     look: 'Appearance',
+    card: 'Cards',
     panel: 'Panel & sidebar',
     review: 'Review & activity',
     stats: 'Stats page',
@@ -260,16 +260,6 @@ export const settingsPage = {
       meta: 'Top of card',
       bottom: 'Bottom of card',
     },
-    /** Location label position (split out of “Tag position”, 2026-10-01): drives only
-     *  the locations labels; independent of the #tag position above. */
-    locPosition: {
-      name: 'Location position',
-      // 2026-10-11 per user request ("remove this text"): same — the whole row
-      // description is gone (“frontmatter locations” is an implementation detail not
-      // worth showing; that the two are independent is the two adjacent rows).
-      meta: 'Top of card',
-      bottom: 'Bottom of card',
-    },
     // ---- UI fine-tuning: gap stays three steps (names bound to UiScale) ----
     cardFontSize: {
       name: 'Body text size',
@@ -289,20 +279,7 @@ export const settingsPage = {
     // ---- Card information details ----
     cardStamp: {
       name: 'Card timestamp',
-      // BUG-126c: since 2026-10-01 the check is `locView === 'group'` — the location-group
-      // view always appends month-day (its group header is a place name, not a date).
-      // 2026-10-09 label 'Auto' → 'By view': auto is not the plugin choosing for you, it
-      // **follows the view you are in** (Card.tsx `locView === 'group'` — the grid view
-      // was removed on 2026-10-12, so month-day now has that single branch).
-      // 'Auto' promised something smarter; 'By view' is what actually happens. Fits the
-      // three-way seg budget (BUG-86: 63px per span; 'Full date' measures 52px).
-      // 2026-10-11 per user request ("remove this text"): the whole desc is gone —
-      // the three segment names (By view / Day / Full date) speak for themselves,
-      // and the “follows the current view” behaviour lives in Card.tsx.
-      // BUG-86 (2026-10-06): 'Month-day' was truncated to "Month-…" in the
-      // three-way seg (text budget 63px, measured 66). Shortened to 'Day';
-      // 'Full date' (52px) fits and stays. Hard limits live in the comment on
-      // .momo-set-seg-text in styles.src — zh/ja got hit too (see their notes).
+      // Labels only; the behavior lives in Card.tsx.
       auto: 'By view',
       day: 'Day',
       full: 'Full date',
@@ -325,6 +302,12 @@ export const settingsPage = {
     },
     showCardDelete: {
       name: 'Delete button',
+    },
+    showCardShare: {
+      name: 'Share button',
+    },
+    showCardColor: {
+      name: 'Mark color button',
     },
     warmRatio: {
       name: 'Body warm-up ratio',
@@ -473,7 +456,7 @@ export const settingsPage = {
       review: { name: 'Menu · Random review' },
       stats: { name: 'Menu · Stats page' },
       trash: { name: 'Menu · Trash' },
-      locations: { name: 'Location area' },
+      savedFilters: { name: 'Saved filters' },
       tags: { name: 'Tag area' },
     } satisfies Record<SidebarSectionKey, { name: string }>,
     /** View-segment switches and ordering (v0.9.17) — its own card since v0.9.33:
@@ -501,8 +484,6 @@ export const settingsPage = {
     viewToggle: {
       list: { name: 'List' },
       focus: { name: 'Focus' },
-      globe: { name: 'Globe' },
-      group: { name: 'Place groups' },
     } satisfies Record<ViewId, { name: string }>,
     /** Screen-reader names for the reorder buttons: `Move List up` */
     viewMove: {
@@ -515,22 +496,19 @@ export const settingsPage = {
   review: {
     title: 'Review & activity',
     // 2026-10-09, at the user's request ("回顾与活跃度页面，去掉这个文字"): the card
-    // header description is removed entirely. That one sentence named what each of the
-    // two rows controls (batch size / heatmap months) — but the row names sit right here
+    // header description is removed entirely. That one sentence named what each row
+    // controls (batch size / heatmap months) — but the row names sit right here
     // in the card, and the review page and sidebar heatmap are always on screen. Same
     // rule as "no preview". The card header is the title alone. On 2026-10-11 the user
-    // asked to remove "this text" again, so both row descriptions are now gone too (see
-    // the two comments below); the card keeps only the row names and their controls.
+    // asked to remove "this text" again, so the row description is gone too; the card
+    // keeps only the row name and its control.
+    // 2026-12-07: the Heatmap months row was removed entirely (the month is now picked
+    // from the month-switch dialog).
     reviewCount: { name: 'Entries per review batch' },
     /** Control-side hint: `1–50 entries` (the range's only home; the former row
      *  description "Default 10; takes effect on the next batch…" was removed on
      *  2026-10-11 at the user's request) */
     reviewCountHint: (d: { min: number; max: number }): string => `${d.min}–${d.max} entries`,
-    heatmapMonths: { name: 'Heatmap months' },
-    /** Slider readout: `6 months` (the former row description "Counts back in
-     *  calendar months… default 3" was removed on 2026-10-11 at the user's request;
-     *  the current value is echoed only here) */
-    heatmapMonthsValue: (months: number): string => `${months} months`,
   },
 
   /** ⑤ Stats page */
@@ -580,116 +558,7 @@ export const settingsPage = {
         name: 'Attachments',
         desc: (): string => 'Share of notes with images, total attachment count / size trend.',
       },
-      locScale: {
-        name: 'Footprint',
-        desc: 'Distinct locations / countries / continents / per note + share without any location, plus entries by continent.',
-      },
-      // BUG-126e: same — Top N comes in as a param (STATS_LOC_RANK_TOP)
-      locRank: { name: 'Top locations', desc: (n: number): string => `Top ${n} places; click a row to return to All notes filtered by that place.` },
-      locDist: {
-        name: 'Locations per note',
-        desc: (): string => 'How many entries carry 0 / 1 / 2 / 3+ locations.',
-      },
-      locLifecycle: {
-        name: 'Location lifecycle',
-        desc: 'New / cold / recently visited places + one-off locations and Top 3 concentration (all-library).',
-      },
     } satisfies Record<StatsSectionKey, { name: string; desc: string | ((brand: string) => string) | ((n: number) => string) }>,
-  },
-
-  /** ⑥ Locations — the coordinate manager behind the F7 globe view, plus the
-   *  v0.9.30 continent / country that drive the grouped flow */
-  loc: {
-    title: 'Locations',
-    /** Whether new notes carry an empty `locations` field (v0.9.28) */
-    newNoteLocations: {
-      name: 'Give new notes a locations field',
-      desc: 'On = new notes carry locations: [] in their frontmatter — fill them in from Obsidian’s properties panel. Existing notes are untouched.',
-    },
-    /** How the sidebar “All locations” tree expands (2026-10-01). Segment labels
-     *  stay short; the row description was removed on 2026-10-11 at user request. */
-    treeExpand: {
-      name: 'Location tree expansion',
-      all: 'All open',
-      fold: 'Collapsible',
-    },
-    /** Globe appearance (2026-10-05: “a night earth and a day earth with globe.html’s lighting”).
-     *  Texture and lighting switch together; the row description was removed on
-     *  2026-10-11 at user request (the reasoning lives in ui/globe/globeLight.ts). */
-    earth: {
-      name: 'Globe appearance',
-      option: {
-        night: 'Night earth',
-        day: 'Day earth',
-      } satisfies Record<GlobeEarth, string>,
-    },
-    /** Globe asset pack (v1.0.0): the two sets of Earth textures (12 files) are an
-     *  optional download — the store installer and BRAT only ship the three core
-     *  files. This is the plugin's only network access, and only on an explicit click.
-     *  2026-10-13 (BUG-219): the 3D renderer is no longer part of the pack — three
-     *  is bundled into main.js now. */
-    pack: {
-      name: 'Globe asset pack',
-      desc: 'The two sets of Earth textures (~7MB) are not shipped with the plugin — “Download” fetches them from this repo’s release. It is the plugin’s only network access.',
-      download: 'Download',
-      downloading: (done: number, total: number): string => `Downloading ${done}/${total}…`,
-      notInstalled: 'Not installed — the globe view falls back to a simpler rendering (dots still work).',
-      stale: 'The plugin was updated and the pack is from an older version — please re-download.',
-      installed: 'Installed.',
-      failed: (n: number): string => `Download failed (${n} files) — check your network and retry.`,
-    },
-    /** Block one: add a coordinate by hand (name is free — need not be in use) */
-    /** Block one: locations & coordinates (live from listEntries + manual-only, by
-     *  note count desc). The “add coordinates by hand” block above it was removed on
-     *  2026-10-11 at user request — the row-level fill in / edit / remove below is the
-     *  only way in, and every location someone wants to place is already in this table.
-     *  Retired with it: addBlock / addName / addNamePh / add / nameErr / tooLongErr /
-     *  dupErr / regionAddBlock / regionEmptyErr / regionDupErr. */
-    useBlock: {
-      title: 'Locations & coordinates',
-      // The block-head note (“sorted by note count; locations with no notes yet come
-      // last”) and the two footnotes underneath (precision + “reset all keeps it”) were
-      // removed verbatim on 2026-10-11 at user request — same as the coordinate side,
-      // the block is now title-only. Ordering and listing manual-only rows are unchanged.
-    },
-    /** Row: count suffix (`12 notes`) / no coordinates / the two source tags */
-    count: (n: number): string => `${n} notes`,
-    coordNone: 'No coordinates',
-    srcBuiltin: 'Built-in',
-    srcCustom: 'Manual',
-    /** Row actions: fill in (none) / edit / remove (falls back to built-in or none) */
-    fill: 'Fill in',
-    edit: 'Edit',
-    remove: 'Remove',
-    save: 'Save',
-    cancel: 'Cancel',
-    /** When no location has ever been used */
-    empty: 'No note has used a location yet. Write locations in frontmatter to manage its coordinates here.',
-    /** Validation (the row editor; the add block’s wording went with it) */
-    rangeErr: 'Latitude −90 to 90, longitude −180 to 180',
-    /** The continent / country fields: same cap as a location name (they show up in group headers, the tree and pills) */
-    regionTooLongErr: (n: number): string => `Continent and country are at most ${n} characters`,
-    /** aria names + placeholders of the two fields in the **row** editor */
-    addLat: 'Latitude',
-    addLon: 'Longitude',
-    addContinent: 'Continent',
-    addCountry: 'Country',
-    addContinentPh: 'e.g. Asia',
-    addCountryPh: 'e.g. China',
-
-    /** ---- Block two: continents & countries (v0.9.30; the same table again, the
-     *  other axis) — the “add by hand” entry went the same way on 2026-10-11 ---- */
-    regionUseBlock: {
-      title: 'Continents & countries',
-      note: 'Sorted by note count; locations with no notes yet come last.',
-    },
-    /** The row’s region column: `Asia · China` / one dimmer notch / the two source tags
-     *  (same reading as the coordinate column) */
-    regionNone: 'Not set',
-    /** Row actions: fill in (none) / edit / remove (falls back to built-in or none) */
-    regionEmpty: 'No note has used a location yet. Write locations in frontmatter to manage its continent / country here.',
-    /** Same value on both sides is dirty input (a country in the continent slot) — it splits one country into two group headers */
-    regionSameErr: 'Continent and country cannot be the same',
   },
 
   /** ⑦ Tags (invalid-tag checkup; component src/views/settings/TagsTab.ts, the

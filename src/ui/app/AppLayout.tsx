@@ -5,19 +5,16 @@
 //
 // JSX 结构与原 App.tsx 逐字一致（含 children 顺序与条件）：DOM 快照按 outerHTML
 // 逐字节比对，结构漂移立刻红。
-import { useEffect, useState, type RefObject } from 'react'
+import type { RefObject } from 'react'
 import type { Density, MomoEntry, ViewId } from '../../momo/types'
 import { groupByDate } from '../../momo/dates'
-import { buildLocTree } from '../../momo/locations'
-import { groupByLocation, type LocCount } from '../../momo/locations'
-import type { LocViewMode, MainMode, UiState } from '../store'
+import type { MainMode, UiState } from '../store'
 import { Sidebar } from '../shell/Sidebar'
 import { ResizeHandle } from '../shell/ResizeHandle'
 import { Topbar } from '../shell/Topbar'
 import { FilterBar } from '../shell/FilterBar'
 import { ReviewFilters } from '../review/ReviewFilters'
 import { CardFlow } from '../shell/CardFlow'
-import { GlobeView } from '../globe/GlobeView'
 import { BatchBar } from '../shell/BatchBar'
 import { supportsSelectMode } from '../shared/selectableModes'
 import type { SidebarChrome } from '../hooks/useChromePrefs'
@@ -30,14 +27,6 @@ export interface AppLayoutProps {
   list: MomoEntry[]
   pinnedList: MomoEntry[]
   dateGroups: ReturnType<typeof groupByDate>
-  locGroups: ReturnType<typeof groupByLocation>
-  /** 全库地点计数表：星球锚点源（见 useListDerivations 的 locAnchors） */
-  locAnchors: readonly LocCount[]
-  locTree: ReturnType<typeof buildLocTree>
-  /** 地点视图档位（全部笔记的一档：off / globe / group） */
-  locView: LocViewMode
-  /** 星球档是否已有地点筛选（= store.filterLocations 非空，见 CardFlowProps） */
-  locFilterActive: boolean
   chrome: SidebarChrome
   selectMode: boolean
   selectedCount: number
@@ -46,10 +35,6 @@ export interface AppLayoutProps {
   searchRef: RefObject<HTMLInputElement | null>
   visibleCount: number
   tagPicker: UiState['tagPicker']
-  locEditor: UiState['locEditor']
-  locPicker: UiState['locPicker']
-  /** 选中的 Momo 里有没有地点可摘（批量条「移除地点」的置灰判据，见 BatchBarProps） */
-  locRemovable: boolean
   appRef: RefObject<HTMLDivElement | null>
   fabRef: RefObject<HTMLDivElement | null>
   onMode: (m: MainMode) => void
@@ -58,15 +43,11 @@ export interface AppLayoutProps {
   onEnterSelectMode: () => void
   onExitSelectMode: () => void
   onCloseTagPicker: () => void
-  onCloseLocEditor: () => void
-  /** 悬停 / 聚焦视图分段的某一档（切密度意图期）：预热正文，星球档再加资产预装载 */
+  /** 悬停 / 聚焦视图分段的某一档（切密度意图期）：预热可见条目正文 */
   onDensityIntent: (view: ViewId) => void
-  onBackToAll: () => void
   onClearFilters: () => void
   onDeleteSelected: () => void
   onToggleTagPicker: UiState['toggleTagPicker']
-  onToggleLocPicker: UiState['toggleLocPicker']
-  onCloseLocPicker: () => void
   onCommitWidth: (width: number) => void
 }
 
@@ -79,11 +60,6 @@ export function AppLayout(props: AppLayoutProps) {
     list,
     pinnedList,
     dateGroups,
-    locGroups,
-    locAnchors,
-    locTree,
-    locView,
-    locFilterActive,
     chrome,
     selectMode,
     selectedCount,
@@ -92,9 +68,6 @@ export function AppLayout(props: AppLayoutProps) {
     searchRef,
     visibleCount,
     tagPicker,
-    locEditor,
-    locPicker,
-    locRemovable,
     appRef,
     fabRef,
     onMode,
@@ -103,28 +76,17 @@ export function AppLayout(props: AppLayoutProps) {
     onEnterSelectMode,
     onExitSelectMode,
     onCloseTagPicker,
-    onCloseLocEditor,
     onDensityIntent,
-    onBackToAll,
     onClearFilters,
     onDeleteSelected,
     onToggleTagPicker,
-    onToggleLocPicker,
-    onCloseLocPicker,
     onCommitWidth,
   } = props
-  // 星球视图常驻（B 方案）：第一次进入星球档后挂载一次，之后切走只隐藏、不卸载——
-  // 卸载会销毁 WebGL 上下文与纹理，再进入就要整套重建、球要等一拍才出来。
-  const globeActive = mode === 'list' && locView === 'globe' && entries.some((e) => e.locations.length > 0)
-  const [globeMounted, setGlobeMounted] = useState(false)
-  useEffect(() => {
-    if (globeActive) setGlobeMounted(true)
-  }, [globeActive])
   return (
     <>
       {/* trashCount 已于本轮删除（死 prop：Sidebar 从不读它，回收站计数在
           Topbar 的 TrashControls 自己订 trash） */}
-      <Sidebar mode={mode} onMode={onMode} locTree={locTree} />
+      <Sidebar mode={mode} onMode={onMode} />
       <ResizeHandle
         sidebarSide={chrome.sidebarSide}
         sidebarWidth={chrome.sidebarWidth}
@@ -147,8 +109,6 @@ export function AppLayout(props: AppLayoutProps) {
           onMode={onMode}
           tagPicker={tagPicker}
           onCloseTagPicker={onCloseTagPicker}
-          locEditor={locEditor}
-          onCloseLocEditor={onCloseLocEditor}
           onDensityIntent={onDensityIntent}
         />
 
@@ -167,9 +127,6 @@ export function AppLayout(props: AppLayoutProps) {
 
         {/* 发布框已移入侧栏品牌下方（v0.5.1）：主区只剩筛选条与卡片流 */}
         <div className="momo-content">
-          {(globeActive || globeMounted) && (
-            <GlobeView anchors={locAnchors} active={globeActive} />
-          )}
           <CardFlow
             mode={mode}
             density={density}
@@ -178,10 +135,6 @@ export function AppLayout(props: AppLayoutProps) {
             list={list}
             pinnedList={pinnedList}
             dateGroups={dateGroups}
-            locGroups={locGroups}
-            locView={locView}
-            locFilterActive={locFilterActive}
-            onBackToAll={onBackToAll}
             onClearFilters={onClearFilters}
           />
         </div>
@@ -193,10 +146,6 @@ export function AppLayout(props: AppLayoutProps) {
             tagPicker={tagPicker}
             onToggleTagPicker={onToggleTagPicker}
             onCloseTagPicker={onCloseTagPicker}
-            locPicker={locPicker}
-            onToggleLocPicker={onToggleLocPicker}
-            onCloseLocPicker={onCloseLocPicker}
-            locRemovable={locRemovable}
             onDeleteSelected={onDeleteSelected}
             onCancel={onExitSelectMode}
             fabRef={fabRef}

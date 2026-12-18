@@ -23,8 +23,9 @@ export interface SearchDraft {
   readonly pending: string | null
   /** 用户输入：立刻更新显示值，把提交推迟 SEARCH_DEBOUNCE_MS */
   type(value: string): void
-  /** store.search 被外部改写（清除筛选、下钻）：以 store 为准，丢弃未提交草稿 */
-  sync(storeValue: string): void
+  /** store.search 被外部改写（清除筛选、下钻、应用方案）：以 store 为准，丢弃未提交草稿。
+   *  force = 外部改写与当前值相同，仍须撤销草稿（应用同值筛选方案）。 */
+  sync(storeValue: string, force?: boolean): void
   /** 卸载：撤销排着的那一轮提交（timer 挂在 window 上，组件拆了它照样 fire） */
   dispose(): void
 }
@@ -63,9 +64,10 @@ export function createSearchDraft(
       // 连发时只有最后一次会执行：push 每次都会清掉上一个 timer
       scheduled.push(value)
     },
-    sync(storeValue: string): void {
-      // 回声（值就是自己刚写出去的）：整条跳过——不 cancel 在途输入、不回写输入框
-      if (storeValue === lastSeen) return
+    sync(storeValue: string, force = false): void {
+      // 回声（值就是自己刚写出去的）：整条跳过——不 cancel 在途输入、不回写输入框。
+      // 应用同值方案是外部改写，force 必须越过这道回声闸。
+      if (!force && storeValue === lastSeen) return
       scheduled.cancel()
       pending = null
       input = storeValue

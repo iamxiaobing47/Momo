@@ -12,10 +12,10 @@ import type { SettingsCtx } from './context'
 import { sectionLabel, type SectionId } from './sections'
 import { buildPathsTab } from './PathsTab'
 import { buildLookTab } from './LookTab'
+import { buildCardTab } from './CardTab'
 import { buildPanelTab } from './PanelTab'
 import { buildReviewTab } from './ReviewTab'
 import { buildStatsTab } from './StatsTab'
-import { buildLocTab } from './LocTab'
 import { buildTagsTab } from './TagsTab'
 
 export interface SettingsTabDef {
@@ -33,14 +33,14 @@ const _SECTION_TABS = [
   { id: 'momo-set-paths', label: () => sectionLabel('momo-set-paths'), build: buildPathsTab },
   // ② 界面外观
   { id: 'momo-set-look', label: () => sectionLabel('momo-set-look'), build: buildLookTab },
-  // ③ 面板与侧栏
+  // ③ 卡片
+  { id: 'momo-set-card', label: () => sectionLabel('momo-set-card'), build: buildCardTab },
+  // ④ 面板与侧栏
   { id: 'momo-set-panel', label: () => sectionLabel('momo-set-panel'), build: buildPanelTab },
-  // ④ 回顾与活跃度
+  // ⑤ 回顾与活跃度
   { id: 'momo-set-review', label: () => sectionLabel('momo-set-review'), build: buildReviewTab },
-  // ⑤ 统计页
+  // ⑥ 统计页
   { id: 'momo-set-stats', label: () => sectionLabel('momo-set-stats'), build: buildStatsTab },
-  // ⑥ 地点
-  { id: 'momo-set-loc', label: () => sectionLabel('momo-set-loc'), build: buildLocTab },
   // ⑦ 标签（失效标签体检：识别含空白的标签 + 清除空格修复）
   { id: 'momo-set-tags', label: () => sectionLabel('momo-set-tags'), build: buildTagsTab },
 ] as const satisfies readonly SettingsTabDef[]

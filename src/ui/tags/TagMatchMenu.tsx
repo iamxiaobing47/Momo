@@ -4,9 +4,9 @@ import { TAG_MATCH_MODES } from '../../momo/types'
 import { PopDialog, PopRow, useFreePopPlacement } from '../kit'
 
 // 多选标签的组合方式浮层（2026-10-12）：点「过滤标签」输入框右侧那枚「两圆交叠」
-// 按钮唤起。两行——并集 / 交集，点完即关（同 TagSortMenu）。
+// 按钮唤起。两行——并集 / 交集，点完即关。
 //
-// 为什么它**不**进工具行（TagTreeToolbar 那颗漏斗的筛选浮层里）：工具行两枚按钮管
+// 为什么它**不**进工具行（TagTreeToolbar 那颗筛选与排序的合并浮层里）：那颗按钮管
 // 「侧栏显示哪些标签行」，这里管「主区怎么组合用户点中的那些标签」——一个是挑候选，
 // 一个是读命中口径。挤进同一个浮层会让「筛选」这一词同时指两件事。
 //
@@ -76,7 +76,7 @@ export function TagMatchMenu({
       returnFocus={returnFocus}
     >
       {/* 无标题弹层（BUG-160 起 dialog 左上角不放标题，2026-10-13 连组名与它下面那句
-          口径说明一起删了——同 TagFilterMenu 的组名说明：两行的副文已经各自说清口径）。
+          口径说明一起删了：两行的副文已经各自说清口径）。
           两行选项的行高随内容（.momo-pop-list-twoline），左列图标退休（bare，2026-10-14）。 */}
       <div className="momo-pop-list momo-pop-list-twoline">
         {TAG_MATCH_MODES.map((mode) => (

@@ -1,4 +1,5 @@
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { dayOf, pinnedNotesSetOf, useUi } from '../store'
 import type { MomoEntry } from '../../momo/types'
@@ -7,7 +8,8 @@ import CardContextMenu from './CardContextMenu'
 import { MarkdownBody } from './MarkdownBody'
 import { CardTags } from './CardTags'
 import { CardMeta } from './CardMeta'
-import { LocationPills } from '../locations/locPills'
+import { CardShareDialog } from './CardShareDialog'
+import type { CardActionAnchor } from './actionAnchor'
 import { monthDayOf, firstLines, splitFirstLine, timeOf } from './title'
 
 // Momo 卡片（migration-blocknote-to-native Phase 1.3）：只读轻渲染
@@ -74,36 +76,36 @@ export const Card = memo(function Card({
   // （§5 说的 Context 下发同样只服务「订阅数」，分组订阅已经达到那个目的；
   //   偏好也因此**不进** Context——它们设完就不变，才值得合成一个订阅。）
   //
-  // v0.9.22 又把右上角三枚操作按钮的显隐并进来：它们同样是「设完就不变」的
+  // v0.9.22 又把右上角操作按钮的显隐并进来：它们同样是「设完就不变」的
   // 偏好（设置页开关，改一次全列表重渲一次），按 D-09 就该进这个分组——单独
-  // 开三个 selector 是把三年前的性能回退再犯一遍。
+  // 开 selector 是把三年前的性能回退再犯一遍。
   const {
     mode,
-    locView,
     titleFromFirstLine,
     titleMaxChars,
     readOnly,
     tagPosition,
-    locPosition,
     cardStamp,
     showCharCount,
     showCardCopy,
     showCardTag,
     showCardDelete,
+    showCardShare,
+    showCardColor,
   } = useUi(
     useShallow((s) => ({
       mode: s.mode,
-      locView: s.locView,
       titleFromFirstLine: s.titleFromFirstLine,
       titleMaxChars: s.titleMaxChars,
       readOnly: s.readOnly,
       tagPosition: s.tagPosition,
-      locPosition: s.locPosition,
       cardStamp: s.cardStamp,
       showCharCount: s.showCharCount,
       showCardCopy: s.showCardCopy,
       showCardTag: s.showCardTag,
       showCardDelete: s.showCardDelete,
+      showCardShare: s.showCardShare,
+      showCardColor: s.showCardColor,
     })),
   )
   // 置顶（v0.8.3）：选择器只返回**本卡是否置顶**这个布尔值，所以置顶别的卡片
@@ -112,6 +114,14 @@ export const Card = memo(function Card({
   // store 的 pinnedNotesSetOf 按数组引用缓存，置顶表内容不变时复用同一个。
   const isPinned = useUi((s) => pinnedNotesSetOf(s.pinnedNotes).has(entry.path))
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  /** 分享会话收在 Card：操作行与右键菜单两个入口共用同一个弹层（见 ShareCardButton 头注释） */
+  const [shareAnchor, setShareAnchor] = useState<CardActionAnchor | null>(null)
+  const shareReturnRef = useRef<HTMLElement | null>(null)
+  const openShare = useCallback((anchor: CardActionAnchor, trigger: HTMLButtonElement): void => {
+    shareReturnRef.current = trigger
+    setShareAnchor(anchor)
+  }, [])
 
   /**
    * D-09：右键菜单改用 React 的 `onContextMenu` prop，不再每张卡
@@ -126,13 +136,13 @@ export const Card = memo(function Card({
   const onContextMenu = useCallback(
     (e: React.MouseEvent) => {
       if (selectMode) return
-      // 回收站模式不开右键菜单：菜单里只有「置顶」一颗，而置顶表按 entries 对账、
-      // 回收站路径进不去也留不住（refresh 会剔掉），开了只会是一个点了没反应的动作
+      // 回收站模式不开右键菜单：菜单项是「置顶 + 操作行功能」，而置顶表按 entries
+      // 对账、回收站路径进不去也留不住；恢复 / 彻底删除已经常驻在回收站操作行，
+      // 开了只会多出一排对已删条目不成立的动作
       if (mode === 'trash') return
-      // 回顾档不开（BUG-250b）：菜单里只有「置顶」一颗，随机回顾是快照浏览，
-      // 置顶入口留在主列表；且回顾页自带 ← → / 空格 / Esc 键盘流，菜单一开还会
-      // 把焦点抢进第一项，直接打断翻张（键盘路径同门，见下方 onKeyDown）
-      if (mode === 'review') return
+      // 回顾档 2026-12-07 起也开右键菜单：操作行功能和主列表同一套，用户把按钮
+      // 关光时右键仍是第二入口；置顶项在注册表里按 mode 隐藏（BUG-250b 的「置顶入口
+      // 留在主列表」不变）。键盘流只在用户主动按菜单键 / Shift+F10 时让位，正常翻张不受影响
       // 预览卡不开（统计页那三张）：预览是「看一眼然后去 Obsidian 读」，没有
       // 「在这里改它」的交互，见文件头 preview 的注释
       if (preview) return
@@ -140,7 +150,11 @@ export const Card = memo(function Card({
       // 直接给视口坐标（clientX/Y）；菜单会被 CardContextMenu portal 到
       // .momo-app 根上再按自己的 offsetParent 现场换算——放在卡片里会被
       // .momo-main（relative，被侧栏宽度右移）/ 焦点滚动的 scale+blur 带偏。
-      setContextMenu({ x: e.clientX, y: e.clientY })
+      // BUG-254（2026-11-19 用户反馈）：再右键**同一张卡** = 收起菜单（切换语义）。
+      // 用函数式更新读当前值，不必把 contextMenu 加进依赖；同卡右键那一拍
+      // CardContextMenu 的 document 监听会放过（见那边的 handlePointerDown），
+      // 所以这里读到的还是「开着」。
+      setContextMenu((cur) => (cur ? null : { x: e.clientX, y: e.clientY }))
     },
     [selectMode, mode, preview],
   )
@@ -165,19 +179,13 @@ export const Card = memo(function Card({
   // 元信息行的时间戳（v0.9.1 可配日期粒度）：
   // auto（默认）= 旧行为——列表靠分组标题、焦点视图什么日期都不显；
   // day / full 无视视图一律带日期。
-  // **地点分组档恒按「带月日」口径**：分组流的组头是地名不是日期，卡片再只显
-  // 「01:34」就彻底看不出是哪天的了——不新增一档偏好。
-  //（2026-10-01 晚：判据从 `mode === 'location'` 换成 `locView === 'group'`——
-  //  地点不再是模式，分组流成了全部笔记的一档视图。）
-  //（2026-10-12：网格档整体移除，原来那条「网格补月日」的分支随之删除——现在
-  //  只有地点分组档走「带月日」。）
-  // memo：locView / cardStamp 不变时别每次渲染都重新拼串（它们一变整列表重渲）
+  // memo：cardStamp 不变时别每次渲染都重新拼串（它一变整列表重渲）
   // 算好的是**字符串**，交给纯展示的 CardMeta——元信息行只负责摆。
   const stamp = useMemo(() => {
-    if (cardStamp === 'day' || locView === 'group') return `${monthDayOf(entry.createdAt)} ${time}`
+    if (cardStamp === 'day') return `${monthDayOf(entry.createdAt)} ${time}`
     if (cardStamp === 'full') return `${dayOf(entry.createdAt)} ${time}`
     return time
-  }, [entry.createdAt, cardStamp, locView, time])
+  }, [entry.createdAt, cardStamp, time])
   // 与 stats 侧的「长记录占比」同口径：计数用 trim() 后长度，不逐字符剥全部空白
   // （旧 replace(/\s/g,'') 与统计页字数永远对不上，见审计 #1）
   const charCount = useMemo(() => entry.content.trim().length, [entry.content])
@@ -191,12 +199,20 @@ export const Card = memo(function Card({
     return previewLines > 0 ? firstLines(source, previewLines) : source
   }, [split, entry.content, previewLines])
 
+  // 卡片标记色（2026-12-07）：有颜色才多两个类（无标记的卡 DOM 逐字节不变，
+  // dom-snapshot 基线不受影响）。具体底色在 60-design/115-card.css 里按类给，
+  // 这里只负责把 frontmatter 读出的色号投影成类名。
+  const markClass = entry.cardColor ? ` momo-card-mark momo-card-mark-${entry.cardColor}` : ''
+  // 分享弹层必须 portal 到 `.momo-app`：焦点档的卡会 transform: scale()，弹层留在卡里会跟着缩放变糊
+  const shareHost = shareAnchor ? cardRef.current?.closest<HTMLElement>('.momo-app') ?? null : null
+
   return (
     <div
+      ref={cardRef}
       // `preview` 的类**拼在 momo-card 后面而不是占一个模板空位**：主页面那张卡
       // （preview 不传）的 class 串要与改动前逐字节一致——DOM 快照按 outerHTML
       // 逐字节比对，为一个用不上的空位重录整份基线不值得。
-      className={`momo-card${preview ? ' momo-card-preview' : ''} ${selectMode ? 'momo-card-select' : ''} ${
+      className={`momo-card${markClass}${preview ? ' momo-card-preview' : ''} ${selectMode ? 'momo-card-select' : ''} ${
         selectMode && checked ? 'momo-card-checked' : ''
       } ${readOnly && !selectMode ? 'momo-card-readonly' : ''}`}
       // 路径标记：视图锚点（跨密度切换的位置联动）按它认「这是哪张卡」。grid 密度
@@ -223,16 +239,15 @@ export const Card = memo(function Card({
             }
           : {
               // BUG-128d：非多选态卡片也可聚焦，Shift+F10 / 菜单键打开右键菜单——
-              // 否则置顶入口实际鼠标独占（浏览器不产生键盘 contextmenu）。
+              // 否则操作行入口实际鼠标独占（浏览器不产生键盘 contextmenu）。
               // 菜单本身已补 role=menuitem + 焦点 + ↑↓（见 CardContextMenu）。
               tabIndex: 0,
               onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
                 if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-                  // 回顾档不开右键菜单（BUG-250b，判据同 onContextMenu）
-                  if (mode === 'review') return
                   e.preventDefault()
                   const r = e.currentTarget.getBoundingClientRect()
-                  setContextMenu({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+                  // BUG-254：与右键同一条切换语义（焦点平时在菜单里，这一路是兜底）
+                  setContextMenu((cur) => (cur ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 }))
                 }
               },
             })}
@@ -254,15 +269,16 @@ export const Card = memo(function Card({
         showCardCopy={showCardCopy}
         showCardTag={showCardTag}
         showCardDelete={showCardDelete}
+        showCardShare={showCardShare}
+        showCardColor={showCardColor}
+        cardColor={entry.cardColor ?? ''}
+        shareOpen={shareAnchor !== null}
+        onShare={openShare}
         charCount={charCount}
         tagPosition={tagPosition}
-        locPosition={locPosition}
         tags={entry.tags}
         // 回顾档：pill 只作展示（见 CardProps 的 filtersLocked）
         filtersLocked={filtersLocked}
-        // 地点 pill 在回收站模式收起：点它会跳去地点模式，而回收站是「就地浏览 +
-        // 就地筛选」的一页（与操作行在 trash 模式换成功下列两颗是同一条理由）
-        locations={mode === 'trash' ? [] : entry.locations}
         mode={mode}
         readOnly={readOnly}
         preview={preview}
@@ -310,27 +326,9 @@ export const Card = memo(function Card({
           同时出现（用户反馈 ⑨「主页面卡片顶部的确出现标签，但下面的标签也没
           消失」）。两个挂点是「二选一」而不是「叠着来」，所以两边都按同一个
           pref 裁；这一侧由 Card 裁（它本来就订着 tagPosition）。 */}
-      {/* 底部地点标签行（2026-10-01 拆分出的 locPosition === 'bottom'）：与 meta 行
-          那份二选一；回收站模式收起（点它会跳去地点筛选，而回收站是就地浏览） */}
-      {/* 底部行包成一行：locPosition / tagPosition 都选「卡片底部」时，地点胶囊与
-          #标签 必须并排在同一行（与 meta 行的排布一致）。原来它们是 .momo-card 下
-          的两条兄弟行——.momo-loc-pills 是 inline-flex、.momo-card-tags 是块级 flex，
-          同级放进去必然一上一下叠成两行（用户反馈：地点和标签分成了两排）。
-          外包一层 flex 容器统一排；-bottom 修饰类只留作 DOM 标记（测试与截图场景
-          靠它定位），间距由这一层统一给。 */}
-      {(locPosition === 'bottom' || tagPosition === 'bottom') && (
+      {tagPosition === 'bottom' && (
         <div className="momo-card-foot">
-          {locPosition === 'bottom' && (
-            <LocationPills
-              locations={mode === 'trash' ? [] : entry.locations}
-              bottom
-              selectMode={selectMode}
-              locked={filtersLocked}
-            />
-          )}
-          {tagPosition === 'bottom' && (
-            <CardTags tags={entry.tags} bottom selectMode={selectMode} locked={filtersLocked} />
-          )}
+          <CardTags tags={entry.tags} bottom selectMode={selectMode} locked={filtersLocked} />
         </div>
       )}
       {contextMenu && (
@@ -338,9 +336,28 @@ export const Card = memo(function Card({
           x={contextMenu.x}
           y={contextMenu.y}
           path={entry.path}
+          content={entry.content}
           isPinned={isPinned}
+          readOnly={readOnly}
+          mode={mode}
+          cardColor={entry.cardColor ?? ''}
+          caps={caps}
+          onShare={openShare}
           onClose={handleCloseContextMenu}
         />
+      )}
+      {shareAnchor && shareHost && createPortal(
+        <CardShareDialog
+          card={cardRef.current as HTMLElement}
+          path={entry.path}
+          caps={caps}
+          anchor={shareAnchor}
+          onClose={() => setShareAnchor(null)}
+          returnFocus={() =>
+            shareReturnRef.current?.isConnected ? shareReturnRef.current : cardRef.current
+          }
+        />,
+        shareHost,
       )}
     </div>
   )

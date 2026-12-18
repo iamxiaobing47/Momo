@@ -58,7 +58,7 @@ export function Trash() {
   const brand = useUi((s) => s.brandName)
   const clearFilters = useUi((s) => s.clearFilters)
   // BUG-67：筛选输入整份订阅（与列表页同一份读取面 useMatchedInputs），整份进依赖。
-  // 不再手抄筛选字段——BUG-48 就是漏抄了 filterLocations / locRegions / reviewSeen。
+  // 不再手抄筛选字段——BUG-48 就是漏抄了其中的字段。
   const matchedInputs = useMatchedInputs()
   // BUG-201：matchEntries 的 recent7/30 窗口与「今天」上界按**调用时刻**折算，而
   // useMatchedInputs 的字段无一跨零点变化——不把这个会翻转的键放进依赖，回收站

@@ -102,6 +102,22 @@ export const panel = {
     },
   },
 
+  /** Named saved filters (filter-bar save entry + sidebar navigation) */
+  savedFilters: {
+    title: 'Saved filters',
+    save: 'Save as filter',
+    saveAria: 'Save the current filters as a named filter',
+    saveConfirm: 'Save',
+    namePlaceholder: 'Filter name',
+    rename: 'Rename',
+    renameAria: (name: string): string => `Rename saved filter: ${name}`,
+    menuAria: (name: string): string => `Saved filter actions: ${name}`,
+    applyAria: (name: string): string => `Apply saved filter: ${name}`,
+    deleteConfirm: 'Delete filter',
+    deleteMessage: (name: string): string => `Delete the saved filter “${name}”? This will not delete any notes.`,
+    maxed: 'You can save up to 50 filters',
+  },
+
   /** Empty / loading states */
   empty: {
     loading: 'Loading…',

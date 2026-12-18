@@ -16,21 +16,16 @@ import {
   CARD_RADIUS,
   CARD_TITLE_SIZE,
   DEFAULT_BRAND_NAME,
+  DEFAULT_CARD_SHARE_CONTENT,
   DEFAULT_DENSITY_VIEWS,
-  DEFAULT_GLOBE_EARTH,
-  DEFAULT_LOC_LEVEL,
-  DEFAULT_LOC_TREE_EXPAND,
-  DEFAULT_NEW_NOTE_LOCATIONS,
   DEFAULT_REVIEW_MODE,
   DEFAULT_SECTIONS,
   DEFAULT_STATS_SECTIONS,
   DEFAULT_TAG_MATCH,
   DEFAULT_TAG_SORT,
-  HEATMAP_MONTHS,
   REVIEW_COUNT,
   SIDEBAR_WIDTH,
   TITLE_MAX,
-  clampHeatmapMonths,
   clampCardFontSize,
   clampCardRadius,
   clampCardTitleSize,
@@ -41,6 +36,7 @@ import {
   sanitizeBrandIconImage,
   sanitizeBrandIconImages,
   sanitizeBrandName,
+  sanitizeCardShareContent,
   sanitizeCardStamp,
   sanitizeColorScheme,
   sanitizeCustomCss,
@@ -49,15 +45,9 @@ import {
   sanitizeFontPref,
   sanitizeIconOverrides,
   sanitizeLangPref,
-  sanitizeLocCoords,
-  sanitizeGlobeEarth,
-  sanitizeLocLevel,
-  sanitizeLocPosition,
-  sanitizeLocRegions,
-  sanitizeLocTreeExpand,
-  sanitizeNewNoteLocations,
   sanitizePinnedNotes,
   sanitizeReviewMode,
+  sanitizeSavedFilters,
   sanitizeSections,
   sanitizeSettings,
   sanitizeSortMode,
@@ -130,12 +120,13 @@ export const DEFAULT_DATA: MomoData = {
     tagSort: DEFAULT_TAG_SORT,
     // 多选标签的组合方式（2026-10-12）：默认并集 = 本字段存在之前的行为
     tagMatchMode: DEFAULT_TAG_MATCH,
+    // 命名筛选方案是用户数据：默认空，恢复默认不清空
+    savedFilters: [],
     sidebarWidth: SIDEBAR_WIDTH.default,
     sidebarSide: 'left',
     sections: { ...DEFAULT_SECTIONS },
     statsSections: { ...DEFAULT_STATS_SECTIONS },
     reviewCount: REVIEW_COUNT.default,
-    heatmapMonths: HEATMAP_MONTHS.default,
     statsRange: 'all',
     statsCustomFrom: null,
     statsCustomTo: null,
@@ -161,9 +152,6 @@ export const DEFAULT_DATA: MomoData = {
     brandIcon: 'leaf',
     brandName: DEFAULT_BRAND_NAME,
     tagPosition: 'meta',
-    // 地点标签位置（2026-10-01 从 tagPosition 拆出）：默认 meta = 拆分前地点 pill
-    // 一直在的地方（旧 data.json 没这个键 → 回默认，升级后观感不变）
-    locPosition: 'meta',
     // UI 微调三档与卡片信息细节（v0.9.1）：默认全部回到设计稿原值
     // 正文字号 / 卡片圆角（v0.9.12 起连续滑杆：默认 = 设计稿原值即旧中档）
     // 与卡片间距（仍是三档），v0.9.1
@@ -178,6 +166,11 @@ export const DEFAULT_DATA: MomoData = {
     showCardCopy: true,
     showCardTag: true,
     showCardDelete: true,
+    showCardShare: true,
+    showCardColor: true,
+    // 分享图片内容（2026-12-07）：默认只带文字，标签 / 日期关。逐项拷贝常量，
+    // 别让运行时状态与模块级默认表共享引用
+    shareContent: { ...DEFAULT_CARD_SHARE_CONTENT },
     // 正文预热比例（v0.9.14 起可配）：默认一半 = v0.9.13 起写死的行为
     warmRatio: 'half',
     // 界面语言：默认 auto = 跟随 Obsidian（设置页 §界面外观可手动固定）
@@ -186,23 +179,6 @@ export const DEFAULT_DATA: MomoData = {
     // 空清单 = 只用预设形状；brandIconImage 指向清单里当前生效那一张。
     brandIconImages: [],
     brandIconImage: '',
-    // 用户手填的地点坐标（F7，v0.9.25）：空映射 = 只有内置字典（locations/locCoords.ts）
-    locCoords: {},
-    // 用户手填的地点大洲 / 国家（v0.9.30）：空映射 = 只有内置字典（locations/locRegions.ts）
-    locRegions: {},
-    // 地点分组 / 组头显示到哪一级（v0.9.30）：全显 = 用户要的「地点名前加
-    // 大洲和国家」（老盘没有这个键，读侧回默认，升级后只多一级前缀）
-    locLevel: DEFAULT_LOC_LEVEL,
-    // 侧栏「全部地点」树的展开方式（2026-10-01）：默认 all = 三级全展开、
-    // 不画 twisty（老盘没有这个键 → 读侧回默认，升级后那棵树逐像素不变）
-    locTreeExpand: DEFAULT_LOC_TREE_EXPAND,
-    // 星球外观（2026-10-05）：默认夜地球 = 插件一直在画的那颗（老盘没有这个键
-    // → 回默认，升级后球逐像素不变）。日地球要另带一套六面贴图，见 prefs.ts
-    globeEarth: DEFAULT_GLOBE_EARTH,
-    // 新建笔记带不带空 locations 字段（v0.9.28）：默认开 = 「写点什么」/ 发布 /
-    // 补记建出来的每篇笔记 frontmatter 里就有 locations: [] 一行。老盘没有这个键
-    // → 回默认（升级后只影响新建，老笔记一个字节不动）
-    newNoteLocations: DEFAULT_NEW_NOTE_LOCATIONS,
     // 语义图标覆写表（v0.9.36「每个图标可配置」）：空表 = 全 Momo 原形。
     // 老盘没有这个键 → 回默认（升级后界面逐像素不变）
     icons: {},
@@ -287,6 +263,8 @@ export function prefsFromDisk(raw: Record<string, unknown>): MomoData['prefs'] {
     tagSort: sanitizeTagSort(view.tagSort),
     // 多选标签组合方式（2026-10-12）：旧 data.json 无此键 → 回「并集」（= 升级前行为）
     tagMatchMode: sanitizeTagMatch(view.tagMatchMode),
+    // 命名筛选方案：旧盘无此键 → 空；坏条目单独丢弃，不清其他有效方案
+    savedFilters: sanitizeSavedFilters(view.savedFilters),
     // 内部侧栏宽度：旧 data.json 无此字段 → 默认；脏数据夹回合法区间
     sidebarWidth: clampSidebarWidth(view.sidebarWidth),
     // 内部侧栏停靠侧（v0.4.6）：非 'right' 一律回左
@@ -301,7 +279,6 @@ export function prefsFromDisk(raw: Record<string, unknown>): MomoData['prefs'] {
     // 统计页区块显隐（v0.5.3）：旧 data.json 无此字段 → 全开
     statsSections: sanitizeStatsSections(view.statsSections),
     reviewCount: clampReviewCount(view.reviewCount),
-    heatmapMonths: clampHeatmapMonths(view.heatmapMonths),
     // 统计页时间范围（v0.4.17）：只认合法枚举，脏数据回「全部」
     statsRange: sanitizeStatsRange(view.statsRange),
     // 统计页自定义范围（v0.5.4）：两端都合法才生效，倒挂交换；缺端 → 未设置
@@ -324,8 +301,6 @@ export function prefsFromDisk(raw: Record<string, unknown>): MomoData['prefs'] {
     brandIcon: sanitizeBrandIcon(view.brandIcon),
     brandName: sanitizeBrandName(view.brandName),
     tagPosition: sanitizeTagPosition(view.tagPosition),
-    // 地点标签位置（2026-10-01 拆出）：旧 data.json 无此键 → 'meta'（拆分前的位置）
-    locPosition: sanitizeLocPosition(view.locPosition),
     // 正文字号 / 卡片圆角（v0.9.12 起连续滑杆，旧三档枚举无损迁移）与卡片
     // 间距（仍是三档）；卡片时间粒度 / 字数开关（v0.9.1）：旧 data.json 无这些
     // 字段 → 默认值（版面与升级前一致）
@@ -335,11 +310,16 @@ export function prefsFromDisk(raw: Record<string, unknown>): MomoData['prefs'] {
     cardGap: sanitizeUiScale(view.cardGap),
     cardStamp: sanitizeCardStamp(view.cardStamp),
     showCharCount: boolOf(view.showCharCount, true),
-    // 卡片右上角操作按钮显隐（v0.9.22）：旧 data.json 无这三个键 → 回默认（全开），
+    // 卡片右上角操作按钮显隐（v0.9.22）：旧 data.json 无这些键 → 回默认（全开），
     // 升级后按钮与升级前逐像素一致；非布尔脏值同样回默认
     showCardCopy: boolOf(view.showCardCopy, true),
     showCardTag: boolOf(view.showCardTag, true),
     showCardDelete: boolOf(view.showCardDelete, true),
+    showCardShare: boolOf(view.showCardShare, true),
+    showCardColor: boolOf(view.showCardColor, true),
+    // 分享图片内容开关（2026-12-07）：旧 data.json 无此键 → 默认只带文字
+    // （标签 / 日期关）；三项各自 sanitize，坏一项不连坐另外两项
+    shareContent: sanitizeCardShareContent(view.shareContent),
     // 正文预热比例（v0.9.14 起可配）：旧 data.json 没这个键 → 'half'，
     // 与 v0.9.13 写死 0.5 的行为一致
     warmRatio: sanitizeWarmRatio(view.warmRatio),
@@ -349,24 +329,6 @@ export function prefsFromDisk(raw: Record<string, unknown>): MomoData['prefs'] {
     // 把两张键改得不一致时，宁可显示叶子也不挂一个清单外的死引用。
     brandIconImage: brandIconImages.includes(brandIconImage) ? brandIconImage : '',
     brandIconImages,
-    // 用户手填的地点坐标（F7，v0.9.25）：旧 data.json 无此键 → 空映射；
-    // 脏项整条剃（越界 / NaN / 形状不对），两位小数吸合，见 sanitizeLocCoords
-    locCoords: sanitizeLocCoords(view.locCoords),
-    // 用户手填的地点大洲 / 国家（v0.9.30）：旧 data.json 无此键 → 空映射
-    // （只有内置字典）；脏项整条剃（两项得是字符串），见 sanitizeLocRegions
-    locRegions: sanitizeLocRegions(view.locRegions),
-    // 地点分组 / 组头显示到哪一级（v0.9.30）：旧 data.json 无此键 → 'name'
-    // （大洲 · 国家 · 地点名全显 = 用户要的「地点名前加大洲和国家」）
-    locLevel: sanitizeLocLevel(view.locLevel),
-    // 侧栏「全部地点」树的展开方式（2026-10-01）：旧 data.json 无此键 → 'all'
-    // （三级全展开不画 twisty = 换造型时那棵树的行为，升级后观感零变化）
-    locTreeExpand: sanitizeLocTreeExpand(view.locTreeExpand),
-    // 星球外观（2026-10-05）：旧 data.json 无此键 → 'night'（= 插件原本画的那颗球，
-    // 升级后逐像素不变）；白名单外的值（含大小写错的 'Day'）一律回默认
-    globeEarth: sanitizeGlobeEarth(view.globeEarth),
-    // 新建笔记带不带空 locations（v0.9.28）：旧 data.json 无此键 → 默认（开）；
-    // 只影响新建那一刻的 frontmatter，老盘读侧行为零变化
-    newNoteLocations: sanitizeNewNoteLocations(view.newNoteLocations),
     // 语义图标覆写表（v0.9.36）：旧 data.json 无此键 → 空表（全 Momo 原形，
     // 升级后界面逐像素不变）；脏键 / 脏值整条丢，见 sanitizeIconOverrides
     icons: sanitizeIconOverrides(view.icons),
@@ -464,6 +426,7 @@ export const STRAY_PREFS_KEYS = [
   'customSchemeId', // v0.9.16 自建配色移出设置页、转入 roadmap
   'gapLabel',
   'axisTime', // 节奏（timeline）密度档移除的那一轮：两个只服务该视图的偏好随之退役
+  'heatmapMonths', // 2026-12-07：热力图改为单月窗口，月份由月份切换 dialog 自选；旧的显示月数偏好退役
 ] as const
 
 /** 探测盘上 prefs 是否带着退役 / 污染键（只碰原文对象，不做任何改写） */

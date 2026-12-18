@@ -58,7 +58,7 @@
 .momo-ui-gap-md { --momo-ui-gap: 10px; }
 .momo-ui-gap-lg { --momo-ui-gap: 16px; }
 /* 卡片投影语言（2026-10-13 用户报障「hover 前后对调一下」后统一）：
-   静止**扁平**（不画投影）、悬停只浮起（--momo-shadow-pop，见 60-design/110-globe.css；
+   静止**扁平**（不画投影）、悬停只浮起（--momo-shadow-pop，见 60-design/115-card.css；
    那条同时钉住「悬停不动描边」——用户同日追加「Hover 的时候不要有黑色边框」）。
    此前是反的：静止挂着 pop 投影（观感「看起来是悬浮的」），而只读态悬停又被
    170-readonly.css 那条复位换成几乎看不见的 shadow-card，于是「一悬停反而变扁」。

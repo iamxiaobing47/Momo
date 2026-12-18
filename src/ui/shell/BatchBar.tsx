@@ -1,8 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { TagPickerMode } from '../tags/picker'
 import { BatchTagPicker } from '../tags/picker'
-import type { LocPickerMode } from '../locations/picker'
-import { LocBatchPicker } from '../locations/picker'
 import { copy } from '../../momo/i18n'
 import { Icon } from '../shared/icons'
 
@@ -23,15 +21,6 @@ export interface BatchBarProps {
       切换按钮时换成新模式并按**当时的**选中集重绑，队列随之清空（弹层按 mode 重挂）。 */
   onToggleTagPicker: (mode: TagPickerMode) => void
   onCloseTagPicker: () => void
-  /** 批量地点弹层（F4，与 tagPicker 平行）：null = 关闭；否则 = 作用在这批
-      路径上、加还是摘。**一颗按钮一种模式**（与「加标签 / 去标签」同构）：
-      「添加地点」进 add、「移除地点」进 remove，弹层打开即固定在该模式。 */
-  locPicker: { paths: string[]; mode: LocPickerMode } | null
-  onToggleLocPicker: (mode: LocPickerMode) => void
-  onCloseLocPicker: () => void
-  /** 选中的 Momo 里有没有地点可摘：一个都没有时「移除地点」置灰（摘谁都是空操作）。
-      判据由 App 按 entries × 选中集算好传下来（批量条自己是纯 props 组件）。 */
-  locRemovable: boolean
   onDeleteSelected: () => void
   onCancel: () => void
   /** 面板根节点：实际高度写进它的 `--momo-fab-h`（测量在 App 里，见 useFabHeight） */
@@ -44,10 +33,6 @@ export function BatchBar({
   tagPicker,
   onToggleTagPicker,
   onCloseTagPicker,
-  locPicker,
-  onToggleLocPicker,
-  onCloseLocPicker,
-  locRemovable,
   onDeleteSelected,
   onCancel,
   fabRef,
@@ -99,7 +84,7 @@ export function BatchBar({
       <span className="momo-fab-count">{copy.panel.select.count(selectedCount)}</span>
       <span className="momo-fab-sep" />
       <div className="momo-batchtag-wrap">
-        {/* 三颗 fab（加 / 去标签、删除）不传 aria-label（BUG-197）：传了就是与可见文字
+        {/* 标签两颗 + 删除三颗 fab 不传 aria-label（BUG-197）：传了就是与可见文字
             逐字同键，部分 Electron 会把它漏成黑底原生气泡（BUG-159 取证）。名字由可见
             文字承担，窄面板下文字转 sr-only 不出视觉、仍在无障碍树（95-responsive.css）。 */}
         <button
@@ -126,40 +111,6 @@ export function BatchBar({
             selected={tagPicker.paths}
             mode={tagPicker.mode}
             onClose={onCloseTagPicker}
-          />
-        )}
-        {/* 第 5 / 6 颗「添加地点 / 移除地点」（F4，设计稿 F4 的位置：标签两颗之后、
-           删除之前）。一颗按钮一种模式，与「加标签 / 去标签」同构——弹层打开即
-           固定在该模式（切换 = 关掉点另一颗）。「移除地点」在选中的 Momo 一个
-           地点都没有时置灰：摘谁都是空操作。
-           两颗与左边三颗同判据**不传 aria-label**（BUG-197 / BUG-212）：名字由
-           可见文字承担，窄面板下文字转 sr-only 不出视觉、仍在无障碍树
-           （95-responsive.css）。曾挂的 `location.batch.ariaAdd / ariaRemove`
-           （「批量添加地点」）与可见文字只差一个语境已知的「批量」——在批量条里
-           纯重复，黑底气泡就是它漏的；两个键已随本单从三语言字典删除
-           （BUG-159 纪律：UI 走了，键不留）。 */}
-        <button
-          className="momo-fab-btn"
-          disabled={selectedCount === 0}
-          onClick={() => onToggleLocPicker('add')}
-        >
-          <Icon name="mappin" size={14} />
-          <span className="momo-fab-text">{copy.location.batch.fabAdd}</span>
-        </button>
-        <button
-          className="momo-fab-btn"
-          disabled={selectedCount === 0 || !locRemovable}
-          onClick={() => onToggleLocPicker('remove')}
-        >
-          <Icon name="mappin-off" size={14} />
-          <span className="momo-fab-text">{copy.location.batch.fabRemove}</span>
-        </button>
-        {locPicker && (
-          <LocBatchPicker
-            key={locPicker.mode}
-            selected={locPicker.paths}
-            mode={locPicker.mode}
-            onClose={onCloseLocPicker}
           />
         )}
       </div>

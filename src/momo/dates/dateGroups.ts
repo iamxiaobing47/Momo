@@ -104,7 +104,7 @@ export function dayDiff(from: string, to: string): number {
  * 做法：先落 1 号（任何月都有 1 号）再换月，最后夹回目标月最后一天。
  *
  * 注意口径：这里是「N 个月前的今天」，只要 `end` 不是当月 1 号，它和
- * `monthWindowStart` 差整一个月——热力图滚动窗 2026-10-01 起改走后者
+ * `monthWindowStart` 差整一个月——多自然月窗口 2026-10-01 起改走后者
  * （「最近 N 个月」要的是当月 + 前 N−1 个月，见下）。
  */
 export function monthsBefore(end: Date, months: number): Date {
@@ -115,7 +115,8 @@ export function monthsBefore(end: Date, months: number): Date {
 }
 
 /**
- * 活跃度热力图滚动窗的起点：**含当月在内 `months` 个自然月的 1 号**。
+ * 多自然月窗口的起点：**含当月在内 `months` 个自然月的 1 号**（统计趋势用；
+ * 侧栏热力图 2026-12-07 起固定单月，直接取所选月 1 号）。
  *
  * 「最近 N 个月」在日历语境下 = 当月 + 前 N−1 个月：今天 2026-10-01、N=3 → 8/1 起，
  * 窗口正好铺 8/9/10 三个自然月。`monthsBefore`（N 个月前的今天）只要今天不是
@@ -132,7 +133,7 @@ export function monthWindowStart(end: Date, months: number): Date {
 }
 
 /**
- * 活跃度热力图滚动窗的终点：**当月最后一天**。
+ * 活跃度热力图的终点：**所选月份最后一天**（单月窗口）。
  *
  * 2026-10-09 用户要求「选 1 个月就完整展示当月的格子」：旧口径终点是**今天**，
  * 10 月 9 日看过去窗口只有 9 天、两三列，读不出「这个月」的形状。改成月落后

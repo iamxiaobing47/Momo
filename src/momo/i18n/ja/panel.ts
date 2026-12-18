@@ -102,6 +102,22 @@ export const panel = {
     },
   },
 
+  /** 名前付きフィルター（フィルターバーの保存入口 + サイドバーナビ） */
+  savedFilters: {
+    title: '保存したフィルター',
+    save: 'フィルターとして保存',
+    saveAria: '現在のフィルターを名前付きで保存',
+    saveConfirm: '保存',
+    namePlaceholder: 'フィルター名',
+    rename: '名前を変更',
+    renameAria: (name: string): string => `保存したフィルターの名前を変更：${name}`,
+    menuAria: (name: string): string => `保存したフィルターの操作：${name}`,
+    applyAria: (name: string): string => `保存したフィルターを適用：${name}`,
+    deleteConfirm: 'フィルターを削除',
+    deleteMessage: (name: string): string => `保存したフィルター「${name}」を削除しますか？ノートは削除されません。`,
+    maxed: 'フィルターは最大50件まで保存できます',
+  },
+
   /** 空状態 / 読み込み中 */
   empty: {
     loading: '読み込み中…',

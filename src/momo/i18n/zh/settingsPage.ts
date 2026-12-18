@@ -22,7 +22,7 @@
  *   正文预热）一律保留。
  * 数字与范围一律从 types 的常量取，不在这里抄第二份。
  */
-import type { GlobeEarth, MomoData, ViewId } from '../../types'
+import type { MomoData, ViewId } from '../../types'
 import { CARD_FONT_SIZE, CARD_RADIUS, CARD_TITLE_SIZE, TITLE_MAX, type UiScale, type WarmRatio } from '../../types'
 
 /** 统计页区块键（= prefs.statsSections 的键） */
@@ -102,7 +102,6 @@ export const settingsPage = {
       body: '沿着河堤走了很久，风把柳枝吹得……\n路灯一盏盏亮起来，把影子拉得很长。',
       bodyShort: '早上的第一杯咖啡还是太烫。',
       tags: ['散步', '城市'],
-      geo: { continent: '亚洲', country: '中国', place: '北京' },
     },
   },
 
@@ -110,6 +109,7 @@ export const settingsPage = {
   nav: {
     paths: '文件路径',
     look: '界面外观',
+    card: '卡片',
     panel: '面板与侧栏',
     review: '回顾与活跃度',
     stats: '统计页',
@@ -188,7 +188,9 @@ export const settingsPage = {
       v0.9.12：其中那张从「品牌标识」改名「头像与名称」——「品牌」是营销话术，
       用户在这一卡里做的事只是「侧栏左上角露哪张脸、叫什么」。
       v0.9.33：四张变九张——后两张再按卡片解剖面拆开（见 cards 里的注释），
-      「改哪一行眼睛就落在下面同一块预览上」才成立。 */
+      「改哪一行眼睛就落在下面同一块预览上」才成立。
+      2026-12-07：九张分成两个 tab——语言 / 配色 / 字体 / 头像与名称留在「界面外观」，
+      五张卡片卡搬到「卡片」tab（见 CardTab.ts）；本字典的键一个都没动（只挪位置）。 */
   look: {
     cards: {
       // v0.9.16：desc 原来说「最后那张虚线卡可以在现成方案之上改出自己的配色」
@@ -281,15 +283,6 @@ export const settingsPage = {
       meta: '卡片顶部',
       bottom: '卡片底部',
     },
-    /** 地点标签位置（2026-10-01 从「标签位置」拆出）：只管 locations 地点标签，
-     *  与上面的 #标签 各排各的。 */
-    locPosition: {
-      name: '地点位置',
-      // 2026-10-11 用户要求「去掉这段文字」：同上，行说明整句移除（frontmatter
-      // 的 locations 这种实现细节不该摆给用户看；与上一行各自独立的形态就在那儿）。
-      meta: '卡片顶部',
-      bottom: '卡片底部',
-    },
     // ---- UI 微调（v0.9.1）：间距还是三档（档位名与枚举 UiScale 绑定，漏一个编译不过）----
     // 档位名一律两字：控件列只有 260px，三段的段内文字一宽就被省略号截断
     // （「中（默认）」→「中…」，三个选项看起来都一样）。「默认是哪一档」
@@ -319,15 +312,8 @@ export const settingsPage = {
     // ---- 卡片信息细节（v0.9.1）----
     cardStamp: {
       name: '卡片时间显示',
-      // BUG-126c：2026-10-01 判据从 `mode === 'location'` 换成 `locView === 'group'`，
-      // 地点分组档恒补月日（组头是地名不是日期，卡片再只显时刻就看不出哪天）——desc
-      // 原来只写网格、「其余只写时刻」，措辞与 Card.tsx 的实现脱钩（与网格同一处理）。
-      // 2026-10-09 档位名「自动」→「按视图」：auto 档不是插件在替用户判断，而是**跟着
-      // 当前视图走**（Card.tsx 的 `locView === 'group'`——网格档 2026-10-12 移除后，
-      // 「带月日」只剩地点分组这一支），叫
-      // 「自动」像在承诺它会挑一个最合适的。desc 里「默认自动」同步改成「默认按视图」。
       // 2026-10-11 用户要求「去掉这段文字」：整句 desc 移除，三枚档位名（按视图 /
-      // 月日 / 完整日期）已自解释；「按视图跟着当前视图走」的实现在 Card.tsx。
+      // 月日 / 完整日期）已自解释；实现见 Card.tsx。
       auto: '按视图',
       day: '月日',
       full: '完整日期',
@@ -349,6 +335,12 @@ export const settingsPage = {
     },
     showCardDelete: {
       name: '删除按钮',
+    },
+    showCardShare: {
+      name: '分享按钮',
+    },
+    showCardColor: {
+      name: '标记颜色按钮',
     },
     /** 切密度意图期的正文预热比例（v0.9.14 用户要求「预热多少让我自己选，还要能
      *  全量」；此前写死一半）。descs 不写死比例数字——档位名就在 options 里。
@@ -501,7 +493,7 @@ export const settingsPage = {
       review: { name: '菜单 · 随机回顾' },
       stats: { name: '菜单 · 统计页' },
       trash: { name: '菜单 · 回收站' },
-      locations: { name: '地点区' },
+      savedFilters: { name: '筛选方案' },
       tags: { name: '标签区' },
     } satisfies Record<SidebarSectionKey, { name: string }>,
     /** 「视图」单独一张卡（v0.9.33）：它说的是一块独立区域（顶栏那排按钮），
@@ -530,8 +522,6 @@ export const settingsPage = {
     viewToggle: {
       list: { name: '列表' },
       focus: { name: '焦点' },
-      globe: { name: '星球' },
-      group: { name: '地点分组' },
     } satisfies Record<ViewId, { name: string }>,
     /** 序位按钮的无障碍名：`上移「列表」`——按钮都叫「上移」的话，
      *  读屏用户分不出调的是哪一档，所以带上视图名。 */
@@ -548,20 +538,16 @@ export const settingsPage = {
     // 那句话一句点了两行控件各管什么（每批条数 / 热力图月数），而行名就在卡片里
     // 摆着、回顾页与侧栏热力图更时时刻刻在眼前——同「不配预览」的判据：只在重复
     // 别处的话的段，不留。卡头只剩标题。
-    // 2026-10-11 用户再次要求「去掉这段文字」，把两行的**行说明**也整句删去（见下
-    // 两句注释）：同一条判据的最后一层——卡头与两行说明全不留，卡里只剩行名 + 控件
-    // （右侧 hint / 当前值照旧）。删掉的正是「默认 10 条；改完对下一批生效……」与
-    // 「从当月往回数……默认 3 个月」这两句。
+    // 2026-10-11 用户再次要求「去掉这段文字」，行说明也整句删去：卡头与行说明全不留，
+    // 卡里只剩行名 + 控件（右侧 hint 照旧）。删掉的正是「默认 10 条；改完对下一批
+    // 生效……」这一句。
+    // 2026-12-07：热力图「显示月数」一行连同文案整项移除（月份改由月份切换 dialog 自选）。
     // 「随机」两字去掉：条数对五种抽法一律生效（`momo/review/review.ts` 各分支都
     // `.slice(0, size)`），留着会被读成「只管随机那一档」。
     reviewCount: { name: '回顾每批条数' },
     /** 控件右侧提示：`1–50 条`（这一行里范围的唯一出处；原行说明「默认 10 条；
      *  改完对下一批生效——点顶栏『刷新』立刻重抽」已于 2026-10-11 按用户要求删去） */
     reviewCountHint: (d: { min: number; max: number }): string => `${d.min}–${d.max} 条`,
-    heatmapMonths: { name: '热力图显示月数' },
-    /** 滑块右侧当前值：`6 个月`（原行说明「从当月往回数（含当月），1–12 个月，
-     *  默认 3 个月」已于 2026-10-11 按用户要求删去；当前值只在这里回显） */
-    heatmapMonthsValue: (months: number): string => `${months} 个月`,
   },
 
   /** ⑤ 统计页 */
@@ -610,112 +596,7 @@ export const settingsPage = {
         name: '附件统计',
         desc: (brand: string): string => `带图 ${brand} 占比、附件总量 / 体积趋势。`,
       },
-      locScale: {
-        name: '足迹规模',
-        desc: '地点总数 / 国家 / 大洲 / 平均每条地点 + 无地点占比，附各大洲条数。',
-      },
-      // BUG-126e：同上——Top N 由调用方传入（STATS_LOC_RANK_TOP）
-      locRank: { name: '地点排行', desc: (n: number): string => `Top ${n} 地名；点一行回全部笔记并筛出该地点。` },
-      locDist: {
-        name: '地点数分布',
-        desc: (brand: string): string => `每条 ${brand} 0 / 1 / 2 / 3+ 个地点的条数。`,
-      },
-      locLifecycle: {
-        name: '地点生命',
-        desc: '新开 / 冷掉 / 最近去过的地点 + 一次性与 Top 3 集中度（全库口径）。',
-      },
     } satisfies Record<StatsSectionKey, { name: string; desc: string | ((brand: string) => string) | ((n: number) => string) }>,
-  },
-
-  /** ⑥ 地点（F7 星球视图的坐标管理 + v0.9.30 地点分组的大洲 / 国家；
-   *  组件 src/views/settings/LocTab.ts）。两块分管两条轴：**坐标**管星球上
-   *  摆哪儿，**归属**管分组流里怎么并组、组头写多长。 */
-  loc: {
-    title: '地点',
-    /** 新建笔记带不带空 locations 字段（v0.9.28，用户要求「写点什么打开的模板里应该有 locations」） */
-    newNoteLocations: {
-      name: '新建笔记带上地点字段',
-      desc: '开 = 新笔记的 frontmatter 里带一行 locations: []，在 Obsidian 属性面板里就能填；老笔记不动。',
-    },
-    /** 侧栏「全部地点」树的展开方式（2026-10-01，用户要求「有两种」）：
-     *  段名短（分段控件内不截断）；行说明已于 2026-10-11 按用户要求去掉 */
-    treeExpand: {
-      name: '地点树展开方式',
-      all: '全展开',
-      fold: '可折叠',
-    },
-    /** 星球外观（2026-10-05，用户要求「一个夜地球、一个换成 globe.html 那套日地球 + 光照」）：
-     *  贴图与光照一起切；行说明已于 2026-10-11 按用户要求去掉（理由见 ui/globe/globeLight.ts） */
-    earth: {
-      name: '星球地球外观',
-      /** 两档展示名：与 GlobeEarth 绑定，加一档忘了写名字编译不过（设置页遍历 GLOBE_EARTHS 建段） */
-      option: {
-        night: '夜地球',
-        day: '日地球',
-      } satisfies Record<GlobeEarth, string>,
-    },
-    /** 星球资源包（v1.0.0）：两套地球贴图（12 张）是**可选下载**——商店安装器
-     *  与 BRAT 都只下发三件套，重资产到不了自动安装的用户手里。这是插件**唯一**的
-     *  联网动作，只在用户点「下载」时发生。
-     *  2026-10-13（BUG-219）：三维星球渲染库不再在包里——three 随 main.js 发布。 */
-    pack: {
-      name: '星球资源包',
-      desc: '两套地球贴图（约 7MB）不随插件自动下载——点「下载」从本仓的 release 取回，这是插件唯一的联网动作。',
-      download: '下载',
-      downloading: (done: number, total: number): string => `正在下载 ${done}/${total}…`,
-      notInstalled: '未安装——星球档会用简易画法（球面较简，光点照常）。',
-      stale: '插件已更新，资源包是旧版本——建议重新下载。',
-      installed: '已安装。',
-      failed: (n: number): string => `下载失败（${n} 件）——检查网络后重试。`,
-    },
-    /** 块一：地点与坐标（listEntries 现算 + 只填了坐标还没笔记可用的，按条数降序）。
-     *  原先这块上面还有一块「手填新坐标」的添加入口，2026-10-11 按用户要求整块删除：
-     *  写入口只剩下面这张表的行内「填写 / 修改 / 移除」，而一个想补坐标的地点本来
-     *  就在这张表里（addBlock / addName / addNamePh / add / nameErr / tooLongErr /
-     *  dupErr 与 regionAddBlock / regionEmptyErr / regionDupErr 一并退役）。 */
-    useBlock: {
-      title: '地点与坐标',
-      // 原先的块头说明（「按笔记条数排序；只填了坐标、还没笔记可用的排在后面」）与
-      // 块尾两条注记（precisionNote / keepNote）已于 2026-10-11 按用户要求整句移除，
-      // 同坐标那一侧一样只留标题——排序与「manualOnly 也列」的行为照旧。
-    },
-    /** 行：条数后缀（`12 条`）/ 无坐标 / 来源两枚 */
-    count: (n: number): string => `${n} 条`,
-    coordNone: '无坐标',
-    srcBuiltin: '内置',
-    srcCustom: '手填',
-    /** 行内动作：填写（无坐标）/ 修改 / 移除（回落到内置或无坐标） */
-    fill: '填写',
-    edit: '修改',
-    remove: '移除',
-    save: '保存',
-    cancel: '取消',
-    /** 一条地点都没用过时 */
-    empty: '还没有笔记用过地点。写上 locations，就能在这里管它的坐标。',
-    /** 校验（行内编辑那处；添加入口的校验文案已随它退役） */
-    rangeErr: '纬度 −90~90，经度 −180~180',
-    /** 大洲 / 国家那两格：与地点名同一个上限（组头 / 树节点 / pill 都要显示它们） */
-    regionTooLongErr: (n: number): string => `大洲和国家最多 ${n} 字`,
-    /** 行内编辑那两格的 aria 名与占位（**行内**编辑用，添加入口的同类文案已退役） */
-    addLat: '纬度',
-    addLon: '经度',
-    addContinent: '大洲',
-    addCountry: '国家',
-    addContinentPh: '如：亚洲',
-    addCountryPh: '如：中国',
-
-    /** ---- 块二：地点的大洲与国家（v0.9.30；组件同文件，与坐标块并列的一条轴）----
-     *  同样只剩列表与行内编辑：「手填新归属」的添加入口 2026-10-11 整块删除 */
-    regionUseBlock: {
-      title: '地点的大洲与国家',
-      note: '按笔记条数排序；只填了归属、还没笔记可用的排在后面。',
-    },
-    /** 行内归属列：`亚洲 · 中国` / 空一档 / 来源两枚（与坐标列同一套读法） */
-    regionNone: '未填',
-    /** 行内动作：填写（无归属）/ 修改 / 移除（回落到内置或无归属） */
-    regionEmpty: '还没有笔记用过地点。写上 locations，就能在这里管它的大洲与国家。',
-    /** 两项同值 = 脏输入（国家占了大洲那一格），会在国家档把同一国家拆成两个组头 */
-    regionSameErr: '大洲和国家不能填成同一个',
   },
 
   /** ⑦ 标签（失效标签体检；组件 src/views/settings/TagsTab.ts，判定与修法在

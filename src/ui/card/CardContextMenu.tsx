@@ -1,23 +1,47 @@
 import React, { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useUi } from '../store'
-import { CARD_MENU_ACTIONS } from '../registry/cardActions'
+import { useUi, type MainMode, type MomoCaps } from '../store'
+import { CARD_MENU_ACTIONS, type CardMenuCtx } from '../registry/cardActions'
+import type { CardColor } from '../../momo/types'
+import type { CardActionAnchor } from './actionAnchor'
 
 export interface CardContextMenuProps {
   /** 视口坐标（clientX / clientY） */
   x: number
   y: number
   path: string
+  /** 全文：右键菜单的「复制正文」与操作行那颗共用同一份内容 */
+  content: string
   isPinned: boolean
+  readOnly: boolean
+  mode: MainMode
+  cardColor: CardColor | ''
+  caps: MomoCaps | null
+  /** 分享落点：弹层住在 Card 里（菜单一关就卸载，不能把弹层留在菜单里） */
+  onShare: (anchor: CardActionAnchor, trigger: HTMLButtonElement) => void
   onClose: () => void
 }
 
-/** 菜单估算尺寸：把落点夹回包含块内用（规格见 styles.css .momo-pop-menu） */
-const MENU_W = 160
-const MENU_H = 48
+/** 菜单尺寸的兜底估值（真实尺寸在 layout effect 里量；颜色区改成一行后菜单更紧凑，
+ *  只读态多一颗「在编辑器打开」时仍留有余量） */
+const MENU_W = 220
+const MENU_H = 300
 
-const CardContextMenu: React.FC<CardContextMenuProps> = ({ x, y, path, isPinned, onClose }) => {
+const CardContextMenu: React.FC<CardContextMenuProps> = ({
+  x,
+  y,
+  path,
+  content,
+  isPinned,
+  readOnly,
+  mode,
+  cardColor,
+  caps,
+  onShare,
+  onClose,
+}) => {
   const toggleNotePin = useUi((s) => s.toggleNotePin)
+  const openTagPicker = useUi((s) => s.openTagPicker)
   const ref = useRef<HTMLDivElement | null>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -53,9 +77,15 @@ const CardContextMenu: React.FC<CardContextMenuProps> = ({ x, y, path, isPinned,
     const menuEl = ref.current
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node
-      if (menuEl && !menuEl.contains(target)) {
-        onCloseRef.current()
+      if (menuEl && menuEl.contains(target)) return
+      // BUG-254：右键**同一张卡**这一拍不关——那是「切换」手势的一半。先收掉的话，
+      // 紧随其后的 contextmenu 只能把菜单重新开一遍，同卡再右键永远收不起来。
+      // 判断落在哪张卡上靠卡根的 data-path（菜单已 portal 到 .momo-app，不会命中自己）。
+      if (event.button === 2) {
+        const owner = target instanceof Element ? target.closest('.momo-card') : null
+        if (owner?.getAttribute('data-path') === path) return
       }
+      onCloseRef.current()
     }
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCloseRef.current()
@@ -74,12 +104,26 @@ const CardContextMenu: React.FC<CardContextMenuProps> = ({ x, y, path, isPinned,
       const prev = prevFocusRef.current
       if (lost && prev instanceof HTMLElement && prev.isConnected) prev.focus()
     }
-  }, [host])
+  }, [host, path])
 
   const handlePin = useCallback(() => {
     toggleNotePin(path)
     onCloseRef.current()
   }, [toggleNotePin, path])
+
+  const ctx: CardMenuCtx = {
+    path,
+    content,
+    isPinned,
+    readOnly,
+    mode,
+    cardColor,
+    caps,
+    onClose: () => onCloseRef.current(),
+    onPin: handlePin,
+    onShare,
+    onTag: (at) => openTagPicker([path], 'toggle', at),
+  }
 
   // BUG-128d：菜单声明的 role=menu 里子项是裸 button（无 role=menuitem）、弹层既不
   // focus 也无方向键——AT 读到一个空 menu。host 定下（portal 挂上菜单）后把焦点
@@ -88,7 +132,7 @@ const CardContextMenu: React.FC<CardContextMenuProps> = ({ x, y, path, isPinned,
     if (!host) return
     const el = ref.current
     if (!el) return
-    const first = el.querySelector<HTMLElement>('[role="menuitem"]')
+    const first = el.querySelector<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')
     ;(first ?? el).focus()
   }, [host])
 
@@ -107,10 +151,13 @@ const CardContextMenu: React.FC<CardContextMenuProps> = ({ x, y, path, isPinned,
     const w = base.clientWidth || window.innerWidth
     const h = base.clientHeight || window.innerHeight
     const pad = 8
+    // 真实尺寸优先（菜单内容随 readOnly / 当前色号变化）；量不到时用兜底估值
+    const menuW = el.offsetWidth || MENU_W
+    const menuH = el.offsetHeight || MENU_H
     let nx = x - baseRect.left
     let ny = y - baseRect.top
-    if (nx + MENU_W > w - pad) nx = w - MENU_W - pad
-    if (ny + MENU_H > h - pad) ny = h - MENU_H - pad
+    if (nx + menuW > w - pad) nx = w - menuW - pad
+    if (ny + menuH > h - pad) ny = h - menuH - pad
     if (nx < pad) nx = pad
     if (ny < pad) ny = pad
     setPosition({ x: nx, y: ny })
@@ -119,12 +166,24 @@ const CardContextMenu: React.FC<CardContextMenuProps> = ({ x, y, path, isPinned,
   const menu = (
     <div
       ref={ref}
-      className="momo-pop-menu"
+      // momo-card-menu：卡片右键菜单的紧凑档；颜色区一行铺开，操作项保持 32px 易点高度。
+      // 骨架仍是 .momo-pop-menu，只在这一档调整宽度、分组与色块形状，见 120-card-actions.css。
+      className="momo-pop-menu momo-card-menu"
       style={{ left: position.x, top: position.y }}
       role="menu"
       tabIndex={-1}
       onKeyDown={(e) => {
-        const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+        // 菜单可能 portal 到 .momo-app，但 React 事件仍沿组件树冒泡回 Card / Review。
+        // 菜单自己吃掉键盘（方向键 / Escape / Tab），否则在回顾页按 Escape 会先退出回顾。
+        e.stopPropagation()
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          onCloseRef.current()
+          return
+        }
+        const items = Array.from(
+          ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]') ?? [],
+        )
         if (items.length === 0) return
         const idx = items.indexOf(document.activeElement as HTMLElement)
         if (e.key === 'ArrowDown') {
@@ -136,10 +195,11 @@ const CardContextMenu: React.FC<CardContextMenuProps> = ({ x, y, path, isPinned,
         }
       }}
     >
-      {/* 菜单项走 registry/cardActions.tsx 的 CARD_MENU_ACTIONS（R8b；当前只有
-          置顶一枚，P5 起「分享到广场」进来）——加一项改注册表，不动这里 */}
-      {CARD_MENU_ACTIONS.map((a) => (
-        <Fragment key={a.id}>{a.render({ path, isPinned, onPick: handlePin })}</Fragment>
+      {/* 菜单项走 registry/cardActions.tsx 的 CARD_MENU_ACTIONS（R8b）：置顶 + 操作行的
+          全部功能（复制 / 分享 / 标记颜色 / 加标签 / 删除，只读态加「在编辑器打开」）。
+          这些项**不看** prefs.showCard*——用户把操作行按钮全关掉时，右键菜单是第二入口。 */}
+      {CARD_MENU_ACTIONS.filter((a) => !a.visible || a.visible(ctx)).map((a) => (
+        <Fragment key={a.id}>{a.render(ctx)}</Fragment>
       ))}
     </div>
   )

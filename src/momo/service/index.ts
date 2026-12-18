@@ -9,10 +9,8 @@ import {
   BRAND_ICON_EXTS,
   TrashItem,
   VIEW_TYPE_MOMO,
-  type AddLocationsResult,
   type AddTagsResult,
-  type GlobeEarth,
-  type RemoveLocationsResult,
+  type CardColor,
   type RemoveTagsResult,
 } from '../types'
 import { sanitizeBrandIconImage, sanitizeSettings } from '../types/sanitize'
@@ -29,6 +27,7 @@ import {
   fmTagList,
   iconContentHash,
   isBlankEntry,
+  hasLegacyLocations,
   isBrandIconFileName,
   projectEntry,
   sameBytes,
@@ -36,16 +35,8 @@ import {
   type BrandIconFile,
 } from './serviceFiles'
 import { embeddedAttachments, linkedAttachments } from './serviceLinks'
-import { FIRST_CARD_CONTENT, FIRST_CARD_LOCATION, FIRST_CARD_TAG } from './firstCard'
+import { FIRST_CARD_CONTENT, FIRST_CARD_TAG } from './firstCard'
 import { hasTagSpace, squeezeTagSpace } from '../tags'
-import {
-  addLocationsTo,
-  canonicalLocName,
-  LOCATIONS_MAX,
-  locationsOf,
-  normalizeLocations,
-  removeLocationsFrom,
-} from '../locations'
 import {
   emptyCloudIndex,
   cloudStrayKeys,
@@ -53,14 +44,6 @@ import {
   serializeCloudIndex,
   type MomoCloudIndex,
 } from './serviceCloud'
-import {
-  GLOBE_PACK_MANIFEST_FILE,
-  globePackCubeNames,
-  globePackFileNames,
-  globePackUrl,
-  isGlobePackFileValid,
-  type GlobePackFailure,
-} from '../globe/pack'
 import {
   FONT_PACKS,
   FONT_PACK_DIR,
@@ -1282,10 +1265,10 @@ export class MomoService {
       name: file.name,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
+      cardColor: p.cardColor,
       backfilled: p.backfilled,
       scheduled: p.scheduled,
       tags: p.tags,
-      locations: p.locations,
       content: p.content,
     }
   }
@@ -1296,17 +1279,16 @@ export class MomoService {
     if (isDraftFlag(p.frontmatter.draft)) return null
     // 空 Momo 不进索引：发布框与「新建 Momo」都是「先建文件 → 在原生编辑器里写」，
     // 用户没写就关掉标签页时不该在列表里留一张空卡片（一旦写了内容或标签就会自然出现）。
-    // 地点也算「写过的痕迹」（BUG-172）：只填属性面板的笔记同样不该消失。
-    if (isBlankEntry(p.content, p.tags, p.locations)) return null
+    if (isBlankEntry(p.content, p.tags)) return null
     return {
       path: file.path,
       name: file.name,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
+      cardColor: p.cardColor,
       backfilled: p.backfilled,
       scheduled: p.scheduled,
       tags: p.tags,
-      locations: p.locations,
       content: p.content,
     }
   }
@@ -1332,7 +1314,7 @@ export class MomoService {
   }
 
   /**
-   * 新建 Momo：写 frontmatter(createdAt/tags/locations) + 正文，返回文件。
+   * 新建 Momo：写 frontmatter(createdAt/tags) + 正文，返回文件。
    *
    * `at` 缺省 = 现在（老路径逐字节不变：文件名 / createdAt / 并发去重全走原地）。
    * 传入 = **时间位移**到那一刻：文件名与 frontmatter 的 `createdAt` 都取它，
@@ -1344,22 +1326,8 @@ export class MomoService {
    *
    * 调用方负责把 `at` 造在目标本地日的安全时刻——用 `dayMoment(day)`
    * （本地中午，翻不过日界）；别传 0 点前后的时刻。
-   *
-   * `locations: []` 那行由 `prefs.newNoteLocations` 决定（v0.9.28 起默认开，
-   * 设置页「地点」卡可关）：开 = 每篇新笔记都带着空地点字段，Obsidian 属性面板
-   * 点开就能填；关 = 与之前逐字节一致（只有真用过地点的笔记才有这个键）。
-   * 开与关读侧零差异——`locationsOf` 对缺省与空数组一视同仁（momo/locations/locations.ts）。
-   *
-   * `locations` 形参（2026-10-13，只有首次播种在用）：显式给的地点直接写进
-   * frontmatter，**不再看 `newNoteLocations`**——那个 pref 管的是「要不要给用户留一个
-   * 点开就能填的空格子」，与「这条新建时就有地点」是两件事。`[]` 等于不写这个键。
    */
-  async create(
-    content: string,
-    tags: string[],
-    at?: Date,
-    locations?: readonly string[],
-  ): Promise<TFile> {
+  async create(content: string, tags: string[], at?: Date): Promise<TFile> {
     await this.ensureRoot()
     // D-07：同秒并发创建会撞名。fileNameFor 只查**已落盘**的文件，而它与
     // vault.create 之间有 await（这个函数自己还先 await ensureRoot()），
@@ -1376,19 +1344,8 @@ export class MomoService {
     // 「用户/系统痕迹」——列表、将来的统计、卡片上的标记都靠它认出这条是哪条路
     // 建出来的；它**不**保护空白文件免于启动清扫，见 sweepOneDraft）。补到过去写 backfilled、
     // 写到未来写 scheduled，按 at 的本地日与今天的先后判定（补记选今天而现在是
-    // 上午 = 那天不是未来，仍是 backfilled）。不传 at 的普通新建不带痕迹字段
-    // （唯一的例外是下面那行空 locations，它由 pref 决定、且读侧认不认都一样）。
+    // 上午 = 那天不是未来，仍是 backfilled）。不传 at 的普通新建不带痕迹字段。
     const fields: Record<string, string | string[]> = { createdAt: when.toISOString(), tags: normalizeTags(tags) }
-    // locations 字段（v0.9.28 默认开）：排在 tags 之后、痕迹字段之前——
-    // 与盘上既有的字段顺序一致（createdAt / tags / locations），diff 好看。
-    // 读侧不依赖空数组（缺省也等于空数组），那行纯粹是给用户在新笔记里一个
-    // 直接填地点的入口；显式传入的地点则按实参写（见上）。
-    if (locations !== undefined) {
-      const explicit = normalizeLocations(locations)
-      if (explicit.length > 0) fields.locations = explicit
-    } else if (this.data.prefs.newNoteLocations) {
-      fields.locations = []
-    }
     if (at !== undefined) {
       const trace = dayKey(when.toISOString()) > localDay(new Date()) ? 'scheduled' : 'backfilled'
       fields[trace] = 'true'
@@ -1429,7 +1386,7 @@ export class MomoService {
     if (this.momoFiles(this.layout()).length > 0) return null
     // 第三个参数（时间位移的 `at`）刻意不传：播种卡就是「此刻」建的，
     // 传了会给它盖上 backfilled / scheduled 痕迹，那是用户显式选日子才有的东西。
-    return this.create(FIRST_CARD_CONTENT, [FIRST_CARD_TAG], undefined, [FIRST_CARD_LOCATION])
+    return this.create(FIRST_CARD_CONTENT, [FIRST_CARD_TAG])
   }
 
   /** 单个文件是不是「新建即弃」的空白草稿；是则移进回收站并返回 true。
@@ -1442,8 +1399,12 @@ export class MomoService {
     const raw = await this.vault.cachedRead(file)
     const { frontmatter, content } = splitFrontmatter(raw)
     if (isDraftFlag(frontmatter.draft)) return false
-    // 地点也算痕迹（BUG-172）：只填属性面板、正文空、无标签的笔记不是「新建即弃」
-    if (!isBlankEntry(content, tagsOf(frontmatter, content), locationsOf(frontmatter))) return false
+    // 地点功能已于 2026-12-06 移除，但盘上遗留的 locations 仍是用户写过的痕迹：
+    // 只填地点、正文还空着的老笔记不许被当「新建即弃」清掉（读侧已不索引它，
+    // 文件必须留在原处——功能移除不是删除授权）。空数组 / 空串不算。
+    if (hasLegacyLocations(frontmatter.locations)) return false
+    // 非空白（有正文或标签）= 不是「新建即弃」
+    if (!isBlankEntry(content, tagsOf(frontmatter, content))) return false
     // `sourceId` 是历史 / 外部导入标记（本插件从不写它），不算「新建即弃」
     if (frontmatter.sourceId !== undefined) return false
     // 时间位移（backfilled / scheduled）**不豁免**：空白条目本来就进不了索引
@@ -1501,6 +1462,26 @@ export class MomoService {
       const { content: old, prefix } = splitFrontmatter(raw)
       if (old === content) return raw
       return prefix + content
+    })
+  }
+
+  /**
+   * 卡片标记色（2026-12-07 用户要求「给卡片换一个颜色，方便标记」）：
+   * 只写 frontmatter `momoColor`（六个固定色号之一；空串 = 删除该键）。
+   * 走 `processFrontMatter` = Obsidian 官方 YAML 通道，正文与用户自定义字段原样保留；
+   * 同色重复设置直接返回（不写盘、不顶 mtime，避免无意义刷新）。
+   */
+  async setCardColor(path: string, color: CardColor | ''): Promise<void> {
+    const file = this.vault.getAbstractFileByPath(path)
+    if (!(file instanceof TFile)) throw new Error(copy.errors.fileGone(path))
+    const raw = await this.vault.cachedRead(file)
+    // 读**原始值**判「要不要写」：用 sanitize 后的值会让手写的非法色号（`momoColor: pink`）
+    // 被当成「已经是无标记」，选「无颜色」时清不掉那个键。
+    const current = splitFrontmatter(raw).frontmatter.momoColor
+    if (color === '' ? current === undefined : current === color) return
+    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+      if (color === '') delete fm.momoColor
+      else fm.momoColor = color
     })
   }
 
@@ -1624,118 +1605,6 @@ export class MomoService {
         // 单条失败不中断：计数后继续，由 caps 层汇总成一条 Notice
         result.failed++
         console.error(`[Momo] 移除标签失败：${path}`, e)
-      }
-    }
-    return result
-  }
-
-  /**
-   * 批量添加地点（多选工具栏「设地点」的追加态，F1 一期）：
-   * - **只写 frontmatter `locations`**，正文一个字节都不动（地点没有行内形态，
-   *   不像 #标签 能写在正文里——见 momo/locations/locations.ts 的存储口径）。
-   * - 经 `app.fileManager.processFrontMatter()`：createdAt / tags / 用户自定义字段
-   *   原样保留；新地点追加在已有 locations 之后，保留原有顺序（用户可预判 diff）。
-   * - **去重按身份**（canonicalLocName，BUG-110a：纽约 / New York 两种写法是同一
-   *   处地点）：Momo 已含该处就跳过该条、一个字节都不写。上限（8 个）也按身份数。
-   * - **只加不减**：接手的数组里已有项一律原样写回（`addLocationsTo`）。读侧的
-   *   `normalizeLocations` 会丢掉超 20 字的、非字符串的、第 9 个往后的项——那是
-   *   「看不见」的口径；写侧借它重写一遍就等于把用户手写的内容从盘上删掉。
-   *   读侧已满 8 个时这一次就不写（skipped），而不是把数组截到 8。
-   * - 串行执行，**单条失败不中断**（与 addTags / removeTags 完全同一套纪律）。
-   */
-  async addLocations(paths: readonly string[], locations: readonly string[]): Promise<AddLocationsResult> {
-    const result: AddLocationsResult = { updated: 0, skipped: 0, failed: 0 }
-    const add = normalizeLocations(locations)
-    if (add.length === 0) return result
-
-    for (const path of paths) {
-      const file = this.vault.getAbstractFileByPath(path)
-      if (!(file instanceof TFile)) {
-        result.failed++
-        continue
-      }
-      try {
-        // 现读现判：已有地点 = frontmatter locations 的归一 + 身份结果（与索引口径一致），
-        // 已含就不写盘（读到的脏值顺带被归一掉，与 removeTags 的 fm 重写同行为）。
-        const raw = await this.vault.cachedRead(file)
-        const { frontmatter } = splitFrontmatter(raw)
-        const existing = locationsOf(frontmatter)
-        // 读侧（身份数）已满 8 个：加不进去（也不许借这次机会把盘上内容改成 8 个）——
-        // 计 skipped，让 caps 层弹出「跳过 N 条」而不是假装改过
-        if (existing.length >= LOCATIONS_MAX) {
-          result.skipped++
-          continue
-        }
-        const missing = add.filter((l) => !existing.includes(canonicalLocName(l)))
-        if (missing.length === 0) {
-          result.skipped++
-          continue
-        }
-        await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-          // **只追加**：已有项（超 20 字的、非字符串的、第 9 个往后的）原样写回。
-          // 这里若改成 normalizeLocations（读侧口径）就会把用户手写的内容删掉——
-          // 读侧限额是「看不见」的口径，不是写侧的删除授权（见 locations/locations.ts 的
-          // locListOf 注释）。上限只限制「这次还能不能加进去」。
-          fm.locations = addLocationsTo(fm.locations, missing)
-        })
-        result.updated++
-      } catch (e) {
-        // 单条失败不中断：计数后继续，由 caps 层汇总成一条 Notice
-        result.failed++
-        console.error(`[Momo] 添加地点失败：${path}`, e)
-      }
-    }
-    return result
-  }
-
-  /**
-   * 批量移除地点（多选工具栏「设地点」的移除态，F1 一期）：
-   * 从**给定的这批路径**里摘掉指定地点（**按身份**匹配，BUG-110a：点名「纽约」时
-   * 盘上的「New York」同去，不许留下幽灵 pill；不级联——地点本来是平铺字符串，
-   * 没有「父地点 / 子地点」可连带）。
-   *
-   * 与 addLocations 的三点刻意不同，都是「移除」本身的语义决定的：
-   * - 写入前同样**现读现判**（cachedRead → splitFrontmatter → locationsOf），
-   *   没有可移除地点的条目不调 processFrontMatter，避免无谓顶新 mtime 触发整库重读；
-   * - 移除后为空数组时**保留 `locations: []` 键**（与 removeTags 清空 tags 同口径：
-   *   删键会让 Obsidian 的 frontmatter 编辑器少一行，序列化形状随活跃度漂移）；
-   * - skipped = 一个待移除地点都没有的条数（UI 摘要「无需改动」的来源）；
-   * - **只摘点名的那几个**（`removeLocationsFrom`）：盘上别的项——超 20 字的、
-   *   非字符串的、读侧看不见的第 9 个往后——原样留着，不借这次机会净化掉。
-   *
-   * 串行、单条失败不中断（与 addLocations / addTags / removeTags 同取）。
-   */
-  async removeLocations(paths: readonly string[], locations: readonly string[]): Promise<RemoveLocationsResult> {
-    const result: RemoveLocationsResult = { updated: 0, skipped: 0, failed: 0 }
-    const kill = normalizeLocations(locations)
-    if (kill.length === 0) return result
-    const killIds = new Set(kill.map((l) => canonicalLocName(l)).filter((id) => id !== ''))
-
-    for (const path of paths) {
-      const file = this.vault.getAbstractFileByPath(path)
-      if (!(file instanceof TFile)) {
-        result.failed++
-        continue
-      }
-      try {
-        const raw = await this.vault.cachedRead(file)
-        const { frontmatter } = splitFrontmatter(raw)
-        const cur = locationsOf(frontmatter)
-        const next = cur.filter((l) => !killIds.has(l))
-        if (next.length === cur.length) {
-          result.skipped++
-          continue
-        }
-        await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-          // 以写入时刻的现读值再算一次（两次读之间用户可能刚动过前端），
-          // 同样**只摘点名的那几个**：盘上别的项（超长 / 非字符串 / 第 9 个往后）原样留着
-          fm.locations = removeLocationsFrom(fm.locations, kill)
-        })
-        result.updated++
-      } catch (e) {
-        // 单条失败不中断：计数后继续，由 caps 层汇总成一条 Notice
-        result.failed++
-        console.error(`[Momo] 移除地点失败：${path}`, e)
       }
     }
     return result
@@ -2075,112 +1944,6 @@ export class MomoService {
     const path = normalizePath(`${dir}/${name}`)
     await this.vault.adapter.writeBinary(path, data)
     return path
-  }
-
-  /**
-   * 读回某一档星球贴图六面的字节（v1.0.x）。顺序 = globePackCubeNames（px/nx/py/ny/pz/nz）。
-   *
-   * **为什么不再走资源 URL**（2026-10-13 用户现场，改前的实现）：贴图原先由
-   * `caps.globeCubeUrls` 拼成 `resourcePathPrefix` 形式的 URL 交给 `<img>` 装载，而那个
-   * URL 对文档（`app://obsidian.md`）是**跨源**的。`<img>` 不带 CORS 装载 → canvas 被标成
-   * 「跨源污染」→ `globeTexture` 的 `getImageData` 抛 SecurityError → 六面全部解不出 →
-   * 星球只剩「黑卡 + 说明条 + 下载资源包按钮」，而资源包其实早就装好了（当时 13 件齐、字节
-   * 逐字节对得上）：用户看到的是「下载了也没用」。改自己读字节后由 caps 包成 `blob:` URL
-   * ——blob URL 与创建它的文档**同源**，画布不再被污染，也顺手免掉 Chromium 的资源缓存。
-   * 内容指纹那一路到此**整体退役**：三维库已随 main.js 发布，`globe3d.js` 这个第二产物与
-   * 它 `<script>` 注入时的 `withAssetRev` 机制一起下线（2026-10-13，BUG-219）；贴图改读
-   * 字节后本来也不需要指纹，`pluginDir()` 拼出来的路径每次都现读。
-   *
-   * 缺件 / 权限异常一律 reject：调用方（GlobeStage 的 `.catch`）照旧报
-   * `onTextureFailed(true)` 出说明条——那条口径不变。
-   */
-  async readGlobeCubeFaces(earth: GlobeEarth): Promise<ArrayBuffer[]> {
-    const dir = this.pluginDir()
-    const out: ArrayBuffer[] = []
-    for (const name of globePackCubeNames(earth)) {
-      out.push(await this.vault.adapter.readBinary(normalizePath(`${dir}/${name}`)))
-    }
-    return out
-  }
-
-  /**
-   * 星球资源包的状态（v1.0.0）：装没装、记账的是哪个版本、缺哪些文件。
-   * `installed` 只由「清单里的文件齐不齐」判定（清单真源 = `globePackFileNames()`，
-   * 件数不在这里手抄；本地构建也会把它们直接铺进插件目录，那条路不经过下载）；
-   * `version` 是记账版本，'' = 没有记账（手动拷进来的完整包）。
-   * `version` ≠ 当前插件版本时调用方提示重下——新版 main.js 配一包旧贴图是错配
-   * （2026-10-13 起三维库随 main.js 发布，`globe3d.js` 已退役，错配只剩贴图这一面）。
-   */
-  async globePackStatus(): Promise<{ installed: boolean; version: string; missing: string[] }> {
-    const dir = this.pluginDir()
-    const missing: string[] = []
-    for (const name of globePackFileNames()) {
-      if (!(await this.vault.adapter.exists(normalizePath(`${dir}/${name}`)))) missing.push(name)
-    }
-    let version = ''
-    try {
-      const raw = await this.vault.adapter.read(normalizePath(`${dir}/${GLOBE_PACK_MANIFEST_FILE}`))
-      const j = JSON.parse(raw) as { version?: unknown }
-      if (typeof j.version === 'string') version = j.version
-    } catch {
-      version = ''
-    }
-    return { installed: missing.length === 0, version, missing }
-  }
-
-  /**
-   * 下载星球资源包（v1.0.0）。这是插件**唯一的联网动作**，且只在用户显式点击时发生。
-   *
-   * 逐件下 + 逐件校验（贴图查 PNG 魔数、三维库查工厂标记，见 globe/pack.ts）；任何
-   * 一件不过关都记进 `failed`，**不写半包**——全部过关后才写记账文件 globe-pack.json。
-   * 部分失败时已成功的件留在盘上（下次重下会覆盖），但这不算「装好」（记账文件不写）。
-   */
-  async downloadGlobePack(
-    version: string,
-    onProgress?: (done: number, total: number) => void,
-  ): Promise<{ ok: boolean; failed: string[]; reason: GlobePackFailure }> {
-    const dir = this.pluginDir()
-    const names = globePackFileNames()
-    const failed: string[] = []
-    const kinds: GlobePackFailure[] = []
-    if (!(await this.vault.adapter.exists(dir))) {
-      try {
-        await this.vault.adapter.mkdir(dir)
-      } catch {
-        // ignore：目录已存在 / 并发创建都算成功，下面的 writeBinary 才是判据
-      }
-    }
-    for (let i = 0; i < names.length; i++) {
-      const name = names[i]
-      // 失败口径逐件定，取第一次失败的那档当整包口径（整包同因时它就是代表）
-      let kind: GlobePackFailure = 'network'
-      try {
-        const res = await requestUrl({ url: globePackUrl(version, name), method: 'GET' })
-        if (res.status === 404) {
-          kind = 'missing'
-          throw new Error(`HTTP 404 (${name})`)
-        }
-        if (res.status !== 200) throw new Error(`HTTP ${res.status} (${name})`)
-        const buf = res.arrayBuffer
-        if (!isGlobePackFileValid(name, buf)) {
-          kind = 'corrupt'
-          throw new Error('globe pack: content check failed')
-        }
-        await this.vault.adapter.writeBinary(normalizePath(`${dir}/${name}`), buf)
-      } catch (e) {
-        kinds.push(kind)
-        console.error('[Momo] 星球资源包下载失败', name, e)
-        failed.push(name)
-      }
-      onProgress?.(i + 1, names.length)
-    }
-    if (failed.length === 0) {
-      await this.vault.adapter.write(
-        normalizePath(`${dir}/${GLOBE_PACK_MANIFEST_FILE}`),
-        JSON.stringify({ version }),
-      )
-    }
-    return { ok: failed.length === 0, failed, reason: kinds[0] ?? 'network' }
   }
 
   // ---- 开源字体包（2026-10-13）：v1.0.0 退役的内置字体按需下载复活 ----

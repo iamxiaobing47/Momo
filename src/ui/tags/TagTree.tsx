@@ -26,7 +26,7 @@ import { useTodayKey } from '../hooks/useTodayKey'
 // 依赖约束：ui/ 不 import obsidian。
 //
 // 拆出去的块：TagTreePinnedArea = 置顶 chip 区，TagFilterInput = 名称过滤输入框，
-// TagTreeToolbar = 「全部标签」那一行 + 摘要条 + 两个浮层（它自洽到**什么都不需要**：
+// TagTreeToolbar = 「全部标签」那一行 + 摘要条 + 筛选与排序合并浮层（它自洽到**什么都不需要**：
 // 不碰展开态、不碰行渲染，只认 store 里的排序键与两组筛选）。
 // 本文件留：row() / flatten() 的行式列表、展开 state、右键弹层接线，
 // 以及**筛选与排序的接线**，和这一块的**排版顺序**。

@@ -7,43 +7,41 @@ import { Icon } from '../shared/icons'
 import { TextButton } from '../kit'
 import { isRepeatClick, REPEAT_WATCH_MS } from '../shared/activationGate'
 import { collectActiveFilters } from './activeFilters'
+import { SaveFilterButton } from './SaveFilterButton'
 
 // 筛选条（v0.5 起筛选胶囊从顶栏移下来，顶栏留给搜索 / 视图 / 排序 / 多选）。
-// 自管订阅：胶囊的生成要看八个筛选字段 + 标签显示名，全在 store 里——这里自己订，
+// 自管订阅：胶囊的生成要看七个筛选字段 + 标签显示名，全在 store 里——这里自己订，
 // App 只负责「只在列表模式渲染」这一条。
 // 「哪些维度出胶囊、每条怎么拼」的组装逻辑在 activeFilters.ts（collectActiveFilters），
 // 本文件只剩订阅 + 渲染。
 
 export function FilterBar() {
-  // 与 App 原实现同一份依赖面：九个筛选字段 + 标签显示名映射（`search` 不出胶囊，
-  // 刻意不在依赖里——敲字不该重建胶囊列表）。
-  const { filterDates, filterTags, filterLocations, untaggedOnly, filterHours, filterWeekdays, filterLength, filterTagCount, filterReviewed, tagByKey, lang } =
+  // 与 App 原实现同一份依赖面：八个筛选字段 + 标签显示名映射（`search` 不出胶囊，
+  // 刻意不在 activeFilters 的依赖里——敲字不该重建胶囊列表）。search 只决定筛选条
+  // 是否出现；保存入口自己订阅 mode 与 active 方案。
+  const { filterDates, filterTags, untaggedOnly, filterHours, filterWeekdays, filterLength, filterTagCount, filterReviewed, tagByKey, lang, search } =
     useUi(
       useShallow((s) => ({
         filterDates: s.filterDates,
         filterTags: s.filterTags,
-        filterLocations: s.filterLocations,
         untaggedOnly: s.untaggedOnly,
         filterHours: s.filterHours,
         filterWeekdays: s.filterWeekdays,
         filterLength: s.filterLength,
         filterTagCount: s.filterTagCount,
         filterReviewed: s.filterReviewed,
-        // 界面语言（2026-10-06）：地点胶囊的文案 = `locKeyLabel`，它按当前语言拼
-        // 路径（三级都过 displayLocName）。memo 住胶囊就得把语言列进依赖，否则
-        // 切语言后那颗「亚洲 · 中国」会停在旧语言（locations.ts 的 locGroupOf
-        // 文件头点名了这一处）。
+        // 界面语言：胶囊文案走 copy 字典，切语言后要重算
         lang: s.lang,
+        search: s.search,
         // 标签树 / 身份键映射由 entries 派生（ADR-004）：显示取该键下首次出现的原样写法。
         // tagNodeMapOf 走 derived 的单槽缓存，entries 引用不变时返回同一个 Map。
         tagByKey: tagNodeMapOf(s.entries),
       })),
     )
-  const { toggleFilterDate, toggleTag, toggleLocation, setUntaggedOnly, clearDrill, clearFilters } = useUi(
+  const { toggleFilterDate, toggleTag, setUntaggedOnly, clearDrill, clearFilters } = useUi(
     useShallow((s) => ({
       toggleFilterDate: s.toggleFilterDate,
       toggleTag: s.toggleTag,
-      toggleLocation: s.toggleLocation,
       setUntaggedOnly: s.setUntaggedOnly,
       clearDrill: s.clearDrill,
       clearFilters: s.clearFilters,
@@ -77,7 +75,6 @@ export function FilterBar() {
     return collectActiveFilters({
       filterDates,
       filterTags,
-      filterLocations,
       untaggedOnly,
       filterHours,
       filterWeekdays,
@@ -87,14 +84,12 @@ export function FilterBar() {
       tagByKey,
       toggleFilterDate,
       toggleTag,
-      toggleLocation,
       setUntaggedOnly,
       clearDrill,
     })
   }, [
     filterDates,
     filterTags,
-    filterLocations,
     untaggedOnly,
     lang,
     tagByKey,
@@ -105,12 +100,11 @@ export function FilterBar() {
     filterReviewed,
     toggleFilterDate,
     toggleTag,
-    toggleLocation,
     setUntaggedOnly,
     clearDrill,
   ])
 
-  if (activeFilters.length === 0) return null
+  if (activeFilters.length === 0 && search.trim() === '') return null
   // ⑤ 补记入口之二：日期筛选**只剩一天**时，在胶囊后面出一枚「补记到 X」。
   // 时机是故意的——用户刚把列表聚到某一天，正是想把漏掉的那条补回来的时候；
   // 多选了一天就歧义（补到哪天？），那时不出，走命令面板自己选。
@@ -122,7 +116,7 @@ export function FilterBar() {
       onClickCapture={(e) => {
         // 点掉一枚胶囊后整排**立刻**左移一格，双击的第二下就落到邻座那颗按钮上——
         // 可能是另一枚筛选（想留的被静默删掉），最坏是尾巴上的「清除筛选」（一把清掉
-        // 搜索词 + 九个维度）。胶囊卸载是筛选状态变化的必然结果，改不动；能做的是把
+        // 搜索词 + 八个维度）。胶囊卸载是筛选状态变化的必然结果，改不动；能做的是把
         // 「同一个手势的第二下」认出来吞掉：`click.detail >= 2` 就是浏览器数好的那次
         // 连击。必须在**捕获段**拦——落点已经在别的按钮上了，冒泡段已经晚了（BUG-136f）。
         if (!isRepeatClick(e.detail)) return
@@ -153,6 +147,7 @@ export function FilterBar() {
           {copy.panel.backfill.toDay(backfillDay)}
         </TextButton>
       )}
+      <SaveFilterButton />
       <TextButton
         onClick={(e) => {
           clearFilters()

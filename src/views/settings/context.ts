@@ -6,7 +6,7 @@ import type { SettingsFields } from './fields'
 
 // 各分页建造函数的共享上下文：display() 里那套闭包（setPref / deferral / card / row…）
 // 收成一个对象传进去。这样每个分页都是 `(ctx) => void` 的纯建造函数，可以单独看、
-// 单独改，不会出现「六个分页各写一套落盘路径」。
+// 单独改，不会出现「八个分页各写一套落盘路径」。
 
 export interface SettingsCtx {
   /** main.ts 注入的能力：面板搬家（设置页改停靠侧时顺手搬过去） */

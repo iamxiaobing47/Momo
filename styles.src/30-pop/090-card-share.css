@@ -1,0 +1,198 @@
+/* ---- 卡片图片分享弹层：真实 PNG 预览 + 内容开关 + 五款现有配色样式卡 ---- */
+
+.momo-app .momo-share-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 220px;
+  margin: 0 14px 8px;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--momo-line);
+  border-radius: var(--momo-r-4);
+  background: var(--momo-surface);
+  box-sizing: border-box;
+}
+
+.momo-app .momo-share-preview img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 204px;
+  object-fit: contain;
+}
+
+.momo-app .momo-share-preview-status {
+  max-width: 420px;
+  padding: 20px;
+  color: var(--momo-ink-3);
+  font-size: var(--momo-fs-3);
+  line-height: 20px;
+  text-align: center;
+}
+
+.momo-app .momo-share-preview-status.is-error {
+  color: var(--momo-danger);
+}
+
+/* 内容开关：标签 / 日期两个，紧跟预览、贴着配色卡。
+   窄面板下自动换行，不靠容器查询（基础段禁用 @container）。 */
+.momo-app .momo-share-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 14px 8px;
+}
+
+.momo-app .momo-share-options-label {
+  flex: none;
+  color: var(--momo-ink-3);
+  font-size: var(--momo-fs-1);
+  line-height: 16px;
+}
+
+.momo-app .momo-share-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--momo-line);
+  border-radius: var(--momo-r-pill);
+  background: var(--momo-card);
+  box-shadow: none;
+  color: var(--momo-ink-2);
+  font: inherit;
+  font-size: var(--momo-fs-2);
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.momo-app .momo-share-toggle:hover {
+  border-color: var(--momo-ink-6);
+}
+
+.momo-app .momo-share-toggle.is-on {
+  border-color: var(--momo-accent-line);
+  background: var(--momo-accent-soft);
+  color: var(--momo-ink);
+}
+
+/* 迷你开关：轨道 + 圆钮，选中态取 accent，和设置页的开关语言一致。
+   圆钮位置 / 颜色走局部变量，免得为 `::after` 再堆一条 0,4,0 选择器。 */
+.momo-app .momo-share-toggle-track {
+  --momo-share-knob-left: 2px;
+  --momo-share-knob: var(--momo-ink-4);
+  position: relative;
+  width: 22px;
+  height: 12px;
+  flex: none;
+  border-radius: var(--momo-r-pill);
+  background: var(--momo-line);
+}
+
+.momo-app .momo-share-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: var(--momo-share-knob-left);
+  width: 8px;
+  height: 8px;
+  border-radius: var(--momo-r-pill);
+  background: var(--momo-share-knob);
+}
+
+.momo-app .momo-share-toggle.is-on :where(.momo-share-toggle-track) {
+  --momo-share-knob-left: 12px;
+  --momo-share-knob: var(--momo-accent);
+  background: var(--momo-accent-line);
+}
+
+/* 五套现有配色排一行；弹层被挤窄时 auto-fit 自动折成多行，不用断点。 */
+.momo-app .momo-share-styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+  padding: 0 14px 8px;
+}
+
+/* 样式卡自己持一套主题令牌（复用 .momo-set-scheme 宿主），这里只负责布局与选中态。
+   38px 色条 + 名字把卡片纵向用满，五列并在同一行时不再留下一大片空带。 */
+.momo-app .momo-share-style {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  height: auto;
+  padding: 7px;
+  border: 1px solid var(--momo-line);
+  border-radius: var(--momo-r-3);
+  background: var(--momo-card);
+  box-shadow: none;
+  color: var(--momo-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.momo-app .momo-share-style:hover:where(:not(.is-on)) {
+  border-color: var(--momo-ink-6);
+  background: var(--momo-accent-soft);
+}
+
+.momo-app .momo-share-style.is-on {
+  border-color: var(--momo-accent);
+  background: var(--momo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--momo-accent);
+}
+
+.momo-app .momo-share-style-preview {
+  display: flex;
+  height: 38px;
+  overflow: hidden;
+  border-radius: var(--momo-r-2);
+}
+
+.momo-app .momo-share-style-chip {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.momo-app .momo-share-style-chip.is-page {
+  background: var(--momo-page);
+}
+
+.momo-app .momo-share-style-chip.is-card {
+  background: var(--momo-card);
+}
+
+.momo-app .momo-share-style-chip.is-accent {
+  background: var(--momo-accent);
+}
+
+.momo-app .momo-share-style-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--momo-ink);
+  font-size: var(--momo-fs-1);
+  font-weight: 500;
+  line-height: 14px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.momo-app .momo-share-style.is-on :where(.momo-share-style-name) {
+  color: var(--momo-accent);
+  font-weight: 600;
+}
+
+.momo-app .momo-share-status {
+  max-width: 210px;
+  color: var(--momo-ink-3);
+  font-size: var(--momo-fs-1);
+  line-height: 14px;
+}

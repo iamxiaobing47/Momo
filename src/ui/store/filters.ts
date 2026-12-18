@@ -1,5 +1,4 @@
 import { isTagAncestor } from '../../momo/tags'
-import { locFullKey, locNodeCovers } from '../../momo/locations'
 import { DEFAULT_TAG_FILTER, type TagFilterState } from '../../momo/tags'
 import type { MainMode } from './types'
 import type { StoreActions } from './slice'
@@ -17,7 +16,6 @@ export type FilterSlice = Pick<
   | 'clearFilterDates'
   | 'clearFilters'
   | 'filterByTag'
-  | 'filterByLocation'
   | 'filterUntagged'
   | 'filterByDates'
   | 'filterByHours'
@@ -28,7 +26,6 @@ export type FilterSlice = Pick<
   | 'clearDrill'
   | 'setUntaggedOnly'
   | 'toggleTag'
-  | 'toggleLocation'
   | 'setTagFilter'
   | 'clearTagFilter'
 >
@@ -44,20 +41,13 @@ export type FilterSlice = Pick<
  *
  * 现在每个下钻动作都收敛为**单一筛选**：清掉其余全部维度（含 search），只留自己
  * 那一维。想叠加筛选，回列表后用筛选条自己加——那时用户自己知道交集口径。
- *
- * 视图档 `locView` 也回 `'off'`（BUG-123a）：它与筛选是两个正交状态，星球档在「没有地点
- * 筛选」时球下一张卡都不出（2026-10-01 裁定）——下钻清掉地点筛选却留着星球档，主区就只剩
- * 一颗地球、0 条笔记。下钻承诺的是「看到这些条目」，所以与 `mode: 'list'` 同口径回列表档。
- * FilterBar 的「清除全部筛选」（clearFilters）**不**跟着回：在星球档里清筛选就该回到「只有地球」。
  * `density` 不动（那是偏好不是状态）。
  */
 function drillPatch(patch: Partial<UiState>): Partial<UiState> {
   return {
     mode: 'list',
-    locView: 'off',
     search: '',
     filterTags: [],
-    filterLocations: [],
     filterDates: [],
     untaggedOnly: false,
     filterHours: [],
@@ -67,24 +57,15 @@ function drillPatch(patch: Partial<UiState>): Partial<UiState> {
     filterReviewed: null,
     // BUG-181a：下钻承诺「看到的就是数出来的那些」——统计侧所有计数都排除未来
     // （预写）条目，列表同集合（matched() 的 drillPastOnly 闸）。
-    // BUG-181b：同时撤掉旧的星球焦点记忆——它不是「这次选中」的焦点，
-    // 留着会让转向 effect 把球转去上一次点过的地点（消费方把非 null 当本次选中）。
     drillPastOnly: true,
-    locGlobeFocus: null,
+    activeSavedFilterId: null,
     ...patch,
   }
 }
 
 export function createFilterSlice({ set, get }: StoreActions): FilterSlice {
-  /**
-   * 下钻动作的统一 set：drillPatch 会清掉其余维度（含 `filterLocations`），而地点
-   * 分组流的滚动 effect **只认 locJumpSeq**——清了地点筛选却不递增，序号不动，
-   * 「清除筛选 = 回流顶」的契约就漏了这条路径（BUG-71a：侧栏树 / 胶囊 ✕ 之外，
-   * 统计页下钻同样会把视口留在旧筛选组的滚动深度）。drillPatch 一律递增；
-   * filterByLocation 也走它——它换来的是「跳到那一组」，与 toggleLocation 同义。
-   */
   const drillSet = (patch: Partial<UiState>): void => {
-    set((s) => ({ ...drillPatch(patch), locJumpSeq: s.locJumpSeq + 1 }))
+    set(drillPatch(patch))
   }
   return {
     setMode(mode: MainMode) {
@@ -97,7 +78,7 @@ export function createFilterSlice({ set, get }: StoreActions): FilterSlice {
     },
 
     setSearch(search) {
-      set({ search })
+      set({ search, activeSavedFilterId: null })
     },
 
     toggleFilterDate(day) {
@@ -105,11 +86,13 @@ export function createFilterSlice({ set, get }: StoreActions): FilterSlice {
       const next = filterDates.includes(day) ? filterDates.filter((d) => d !== day) : [...filterDates, day]
       // 加了具体日期就退出「无标签」模式：两者交集必为空，没有并存的意义
       // BUG-181a：手动加减筛选 = 离开下钻会话，撤掉「今天及以前」闸
-      set(next.length ? { filterDates: next, untaggedOnly: false, drillPastOnly: false } : { filterDates: next, drillPastOnly: false })
+      set(next.length
+        ? { filterDates: next, untaggedOnly: false, drillPastOnly: false, activeSavedFilterId: null }
+        : { filterDates: next, drillPastOnly: false, activeSavedFilterId: null })
     },
 
     clearFilterDates() {
-      set({ filterDates: [], drillPastOnly: false })
+      set({ filterDates: [], drillPastOnly: false, activeSavedFilterId: null })
     },
 
     /**
@@ -121,10 +104,9 @@ export function createFilterSlice({ set, get }: StoreActions): FilterSlice {
      *   「带着筛选跳回列表」（UI-10）的理由不复存在——在回收站清筛选就留在回收站。
      */
     clearFilters() {
-      set((s) => ({
+      set({
         search: '',
         filterTags: [],
-        filterLocations: [],
         filterDates: [],
         untaggedOnly: false,
         filterHours: [],
@@ -134,31 +116,13 @@ export function createFilterSlice({ set, get }: StoreActions): FilterSlice {
         filterReviewed: null,
         // BUG-181a：手动清筛选 = 离开下钻会话，撤掉「今天及以前」闸（预写条目回来）
         drillPastOnly: false,
-        // BUG-181b：清筛选同时撤掉旧的星球焦点记忆（它不是任何「本次选中」的焦点）
-        locGlobeFocus: null,
-        // 清掉地点筛选也要递增跳转序号：分组流的滚动 effect 只认它，「清除筛选 = 回流顶」
-        // 才走得到（BUG-71a；侧栏树 / 胶囊 ✕ 之外这条 FilterBar 清除路径原先漏了）。
-        locJumpSeq: s.locJumpSeq + 1,
-      }))
+        activeSavedFilterId: null,
+      })
     },
 
     /** 统计页下钻（v0.4.7）：单标签筛选并回到列表；其余维度与搜索一并清掉（D-03） */
     filterByTag(key) {
       drillSet({ filterTags: [key] })
-    },
-
-    /**
-     * 统计页下钻（v0.9.33 地点维度；2026-10-01 改落回全部笔记）：把该地点设成
-     * **唯一**的地点筛选并回列表。节点键按 locFullKey 折算：洲名（足迹规模的洲际
-     * 覆盖行）自身就是顶级节点；地名走完整的 洲\0国\0名 路径——与侧栏树 / 分组流 /
-     * pill 同一把尺子，用户手填的 prefs.locRegions 在这儿一样压过内置字典。
-     *
-     * 与 toggleLocation 的分工：这里是**整组替换**（点一个统计数字就该看到那一组，
-     * 与 filterByTag 同一条），不是逐项加减；其余维度由 drillPatch 一次清干净。
-     */
-    filterByLocation(loc) {
-      const { locRegions } = get()
-      drillSet({ filterLocations: [locFullKey(loc, locRegions)] })
     },
 
     /** 统计页下钻（v0.4.17）：只看无标签 Momo 并回到列表；其余维度与搜索一并清掉（D-03） */
@@ -193,15 +157,15 @@ export function createFilterSlice({ set, get }: StoreActions): FilterSlice {
 
     clearDrill(dim) {
       // BUG-181a：撤掉某一维度也是手动动作，连「今天及以前」闸一起撤
-      if (dim === 'hours') set({ filterHours: [], drillPastOnly: false })
-      else if (dim === 'weekdays') set({ filterWeekdays: [], drillPastOnly: false })
-      else if (dim === 'length') set({ filterLength: null, drillPastOnly: false })
-      else if (dim === 'tagCount') set({ filterTagCount: null, drillPastOnly: false })
-      else set({ filterReviewed: null, drillPastOnly: false })
+      if (dim === 'hours') set({ filterHours: [], drillPastOnly: false, activeSavedFilterId: null })
+      else if (dim === 'weekdays') set({ filterWeekdays: [], drillPastOnly: false, activeSavedFilterId: null })
+      else if (dim === 'length') set({ filterLength: null, drillPastOnly: false, activeSavedFilterId: null })
+      else if (dim === 'tagCount') set({ filterTagCount: null, drillPastOnly: false, activeSavedFilterId: null })
+      else set({ filterReviewed: null, drillPastOnly: false, activeSavedFilterId: null })
     },
 
     setUntaggedOnly(value) {
-      set({ untaggedOnly: value, drillPastOnly: false })
+      set({ untaggedOnly: value, drillPastOnly: false, activeSavedFilterId: null })
     },
 
     /**
@@ -233,7 +197,7 @@ export function createFilterSlice({ set, get }: StoreActions): FilterSlice {
       const cur = get().filterTags
       // 取消：直接移除。BUG-181a：手动动作 = 撤掉「今天及以前」闸
       if (cur.includes(key)) {
-        set({ filterTags: cur.filter((k) => k !== key), drillPastOnly: false })
+        set({ filterTags: cur.filter((k) => k !== key), drillPastOnly: false, activeSavedFilterId: null })
         return
       }
       // 新增：移除已选集合中它的**所有祖先与所有后代**（ADR-004 「规范化为最深选择」），
@@ -243,36 +207,8 @@ export function createFilterSlice({ set, get }: StoreActions): FilterSlice {
         filterTags: [...cur.filter((k) => !isTagAncestor(k, key) && !isTagAncestor(key, k)), key],
         untaggedOnly: false,
         drillPastOnly: false,
+        activeSavedFilterId: null,
       })
-    },
-
-    /**
-     * 地点筛选的开关（侧栏「全部地点」树 / 卡片交叉引用 pill / 星球光点共用）。
-     *
-     * 与 `toggleTag` 逐条同构，只换了一把尺子：
-     * - 取消：集合里已有这个节点 → 直接移除；
-     * - 新增：先剔掉它的**所有祖先与所有后代**（节点键是 `\u0000` 连接的路径前缀段，
-     *   祖先 / 后代判定走 `locNodeCovers` 的分段真前缀，不是字符串前缀——
-     *   「亚」不是「亚洲\u0000中国」的前缀段），再加入自己。集合里因此永不出现
-     *   祖先-后代关系，「筛中国再筛北京」得到的是 {北京} 而不是 {中国, 北京}——
-     *   与 ADR-004 的语义一致：用户最后一次点的那一级就是他要的粒度。
-     *
-     * `locJumpSeq` 无条件 +1：地点分组流的滚动 effect 认序号不认集合值（同值重筛
-     * 也要再滚一次）；`focus` 只有星球自己的入口传（粗档下同一组有多枚锚点，
-     * 光凭组键只挑得到条数最多的那枚）——别的入口传 null，星球按节点键自己挑。
-     */
-    toggleLocation(key, focus = null) {
-      const cur = get().filterLocations
-      const next = cur.includes(key)
-        ? cur.filter((k) => k !== key)
-        : [...cur.filter((k) => !locNodeCovers(k, key) && !locNodeCovers(key, k)), key]
-      set((s) => ({
-        filterLocations: next,
-        locJumpSeq: s.locJumpSeq + 1,
-        locGlobeFocus: next.includes(key) ? (focus ?? null) : null,
-        // BUG-181a：手动增删地点也是离开下钻会话，撤掉「今天及以前」闸
-        drillPastOnly: false,
-      }))
     },
   }
 }

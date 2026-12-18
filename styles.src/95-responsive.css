@@ -167,9 +167,7 @@
   }
 
   .momo-content > .momo-group,
-  .momo-content > .momo-flow,
-  .momo-content > .momo-loc-flow,
-  .momo-content > .momo-globe {
+  .momo-content > .momo-flow {
     width: 100%;
   }
 }
@@ -262,31 +260,6 @@
   }
 }
 
-/* ---- 星球视图：宽档球居中 → 窄档缩到列宽（命名容器 globe = .momo-globe-card）----
-   560 与 GlobeView 的 GLOBE_WIDE_PX 是同一个数：CSS 折布局、JS 镜像管滚轮
-   启用与否（容器查询管不了「要不要 preventDefault」）。JS 量的 .momo-globe-body
-   宽正是这个容器的内容宽，两边不会算出两个答案。 */
-@container globe (max-width: 559px) {
-  .momo-globe-body {
-    flex-direction: column;
-  }
-
-  /* 堆叠档球缩到列宽（不超过放大后的尺寸），居中；高度跟 aspect-ratio 走。
-     这里的 height: auto 不是多余的：基类钉着 height: calc(400px · zoom)，
-     而宽高都不是 auto 时 aspect-ratio 会被**忽略**——卡片窄到 400 以下
-     （分屏 / 手机）时舞台就成了 250×400 的长方形，canvas 被拉成竖椭圆，
-     而 SVG 叠层自己保比例，于是锚点离开它标的那块地。显式 auto 才真让高度跟着宽度走。
-     上限也要乘 --globe-zoom：窄档虽然滚轮缩放关着（面板自身可能就在滚，截滚轮会把
-     「滚列表」变成「放大星球」，见 GlobeView 的 zoomable），但从宽档带过来的缩放值还在，
-     上限不跟着乘的话球会比宽档里看起来更大。 */
-  .momo-globe-stage {
-    width: 100%;
-    max-width: calc(400px * var(--globe-zoom, 1));
-    height: auto;
-    margin: 0 auto;
-  }
-}
-
 /* 480px 以下：只留最省空间的排布——外边距收一档，横排卡片改满宽。
    （P3 并块：原 480 四块合一；内部顺序 = 原四块的先后，块间相对位置不变。
     三条窄档规则随之恢复「后来者胜」：search-wrap 的 flex、content 的内距、
@@ -317,12 +290,6 @@
 
   /* 多选操作条在窄面板只占一行：flex1 的位置在这一档回收 */
   .momo-topbar > .momo-flex1 {
-    display: none;
-  }
-
-  /* 地点组头在这一档收起条数：组名 + mappin 之外再挂一串数字，窄侧栏里组头一行
-     放不下；条数在组内卡片上与侧栏「全部地点」树的右列都读得到，不丢信息。 */
-  .momo-loc-count {
     display: none;
   }
 
