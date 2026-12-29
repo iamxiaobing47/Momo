@@ -40,6 +40,7 @@ export interface AppLayoutProps {
   onMode: (m: MainMode) => void
   onSearchInput: (v: string) => void
   onSelectAll: () => void
+  onInvertSelection: () => void
   onEnterSelectMode: () => void
   onExitSelectMode: () => void
   onCloseTagPicker: () => void
@@ -73,6 +74,7 @@ export function AppLayout(props: AppLayoutProps) {
     onMode,
     onSearchInput,
     onSelectAll,
+    onInvertSelection,
     onEnterSelectMode,
     onExitSelectMode,
     onCloseTagPicker,
@@ -104,6 +106,7 @@ export function AppLayout(props: AppLayoutProps) {
           onSearchInput={onSearchInput}
           visibleCount={visibleCount}
           onSelectAll={onSelectAll}
+          onInvertSelection={onInvertSelection}
           onExitSelectMode={onExitSelectMode}
           onEnterSelectMode={onEnterSelectMode}
           onMode={onMode}

@@ -587,6 +587,8 @@ export interface UiState {
   clearSelected(this: void): void
   /** 全选：入参 = 当前可见列表的路径（列表 = 筛选结果，回顾 = 当前批次） */
   selectAll(this: void, paths: readonly string[]): void
+  /** 反选：入参 = 当前可见列表的路径；结果 = 可见列表里当前未选中的那些 */
+  invertSelection(this: void, paths: readonly string[]): void
   /**
    * 卡片操作行「加标签」（单条）：打开批量标签弹层。
    * `at` = 那颗按钮相对 `.momo-app` 的落点（调用方在按钮的 click 里量好）——

@@ -1,5 +1,5 @@
 import { FileView, MarkdownView, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf, normalizePath, requestUrl } from 'obsidian'
-import { buildFrontmatter, canonicalTagPath, isValidTag, normalizeTags, remapFmTags, remapTagPath, rewriteInlineTags, splitFrontmatter, tagKey } from '../tags'
+import { buildFrontmatter, normalizeTags, splitFrontmatter } from '../tags'
 import { compareTimeKey, dayKey, localDay } from '../dates'
 import {
   MomoData,
@@ -16,7 +16,7 @@ import {
 import { sanitizeBrandIconImage, sanitizeSettings } from '../types/sanitize'
 import { copy } from '../i18n'
 import { createInflightGate, errMsg } from '../core'
-import { MomoDiskFile, accountFromDisk, prefsFromDisk, readDiskFile, serializeAccount, type MomoAccount } from './serviceDisk'
+import { MomoDiskFile, prefsFromDisk, readDiskFile, type MomoAccount } from './serviceDisk'
 import { CURRENT_SCHEMA } from '../types/migrations'
 import { affectsPath, isMomoMdPath, type MomoLayout } from './serviceLayout'
 import {
@@ -24,7 +24,6 @@ import {
   planBrandIconPrune,
   emptyTrashEntry,
   fileStamp,
-  fmTagList,
   iconContentHash,
   isBlankEntry,
   hasLegacyLocations,
@@ -34,16 +33,14 @@ import {
   tagsOf,
   type BrandIconFile,
 } from './serviceFiles'
-import { embeddedAttachments, linkedAttachments } from './serviceLinks'
+import * as trashDomain from './serviceTrash'
+import type { TrashHost } from './serviceTrash'
+import * as tagsDomain from './serviceTags'
+import type { TagHost, RetagResult } from './serviceTags'
+import * as sidecarDomain from './serviceSidecar'
+import type { SidecarHost } from './serviceSidecar'
 import { FIRST_CARD_CONTENT, FIRST_CARD_TAG } from './firstCard'
-import { hasTagSpace, squeezeTagSpace } from '../tags'
-import {
-  emptyCloudIndex,
-  cloudStrayKeys,
-  sanitizeCloudIndex,
-  serializeCloudIndex,
-  type MomoCloudIndex,
-} from './serviceCloud'
+import { emptyCloudIndex, type MomoCloudIndex } from './serviceCloud'
 import {
   FONT_PACKS,
   FONT_PACK_DIR,
@@ -86,15 +83,6 @@ const CLOUD_INDEX_FILE = '.momo-cloud.json'
  */
 const ACCOUNT_SIDECAR_FILE = 'account.json'
 
-/**
- * 画布 `.canvas` 里的文件节点字段（BUG-243）：JSON 形如
- * `{"type":"file","file":"Momo/attachments/IMG-1.png"}`，存的是 **vault 相对路径**
- * （不是相对画布目录）。宿主不解析画布，`metadataCache.resolvedLinks` 里没有这些边，
- * 所以清孤儿附件时要自己扫一眼——否则画布里在用的图会被当孤儿删掉。
- * 模块级常量而不是写在方法里：理由同 tags/parse.ts 的 IMAGE_RE（别每次调用新造正则）。
- */
-const CANVAS_FILE_RE = /"file"\s*:\s*"([^"\\]*)"/g
-
 const delay = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms))
 
 /** YAML 的显式假值（parseSimpleYaml 给字符串 / 布尔 / 空数组，都按不当真处理） */
@@ -116,13 +104,7 @@ function isDraftFlag(v: unknown): boolean {
   return true
 }
 
-/** 标签改名 / 删除的结果计数（service → caps → 调用方汇总提示） */
-export interface RetagResult {
-  /** 实际改写并落盘的文件数 */
-  updated: number
-  /** 读取 / 写入失败的文件数 */
-  failed: number
-}
+export type { RetagResult } from './serviceTags'
 
 /** 改笔记路径的「影响面」（service.notesRelocation 的返回值，设置页弹窗的数据源） */
 export interface NotesRelocation {
@@ -931,22 +913,14 @@ export class MomoService {
    * 在本次 init 收尾时顺手擦掉（与 data.json 的自愈同一模式）。
    */
   private async readCloudIndex(): Promise<MomoCloudIndex> {
-    const path = this.cloudIndexPath()
-    try {
-      if (!(await this.vault.adapter.exists(path))) return emptyCloudIndex()
-      const raw = JSON.parse(await this.vault.adapter.read(path)) as unknown
-      if (cloudStrayKeys(raw).length > 0) this.cloudStrayCleaned = true
-      return sanitizeCloudIndex(raw)
-    } catch (e) {
-      // JSON 坏 / 权限：按空索引处理，日志走 console.debug（AGENTS.md §8：构建时消失）
-      console.debug('[Momo] 云索引读取失败，按空索引处理', e)
-      return emptyCloudIndex()
-    }
+    const r = await sidecarDomain.readCloudIndex(this.sidecarHost(), this.cloudIndexPath())
+    if (r.stray) this.cloudStrayCleaned = true
+    return r.cloud
   }
 
   /** 写云操作索引（R9 只有自愈路径会调；P4/P5 的功能写入随后接上） */
   async writeCloudIndex(): Promise<void> {
-    await this.vault.adapter.write(this.cloudIndexPath(), serializeCloudIndex(this.cloud))
+    await sidecarDomain.writeCloudIndex(this.sidecarHost(), this.cloudIndexPath(), this.cloud)
   }
 
   /** 残留键自愈落盘（一次性；与 strayPrefsCleaned 的 persist 同一模式）。
@@ -986,31 +960,7 @@ export class MomoService {
    * 不创建文件、不抛出（与 readCloudIndex 同口径），形状净化在 accountFromDisk。
    */
   private async readAccount(): Promise<{ account: MomoAccount | null; unreadable: boolean }> {
-    const path = this.accountSidecarPath()
-    let exists: boolean
-    try {
-      exists = await this.vault.adapter.exists(path)
-    } catch (e) {
-      console.debug('[Momo] 账号 sidecar 存在性检查失败，按「读不到」处理', e)
-      return { account: null, unreadable: true }
-    }
-    if (!exists) return { account: null, unreadable: false }
-    let raw: string
-    try {
-      raw = await this.vault.adapter.read(path)
-    } catch (e) {
-      // 读 IO 失败：**不等于未登录**。旧实现一律返回 null，迁移分支据此 persistAccount
-      // 的「null=删文件」把真实 token 删掉，并把 data.json 的 account 段一并擦除——不可逆。
-      console.error('[Momo] 账号 sidecar 读取失败，按「不可读」处理（跳过搬迁写盘）', e)
-      return { account: null, unreadable: true }
-    }
-    try {
-      // 读到了：JSON 坏 = 确认是空（可搬迁擦除），不是「读不到」
-      return { account: accountFromDisk(JSON.parse(raw) as unknown), unreadable: false }
-    } catch (e) {
-      console.debug('[Momo] 账号 sidecar JSON 坏，按未登录处理', e)
-      return { account: null, unreadable: false }
-    }
+    return sidecarDomain.readAccount(this.sidecarHost(), this.accountSidecarPath())
   }
 
   /**
@@ -1020,12 +970,17 @@ export class MomoService {
    * 与 persist 分工：那条写 data.json（快照里没有 account），这条写 sidecar。
    */
   async persistAccount(): Promise<void> {
-    const path = this.accountSidecarPath()
-    if (this.account === null) {
-      if (await this.vault.adapter.exists(path)) await this.vault.adapter.remove(path)
-      return
+    await sidecarDomain.writeAccount(this.sidecarHost(), this.accountSidecarPath(), this.account)
+  }
+
+  /** sidecar 适配器：serviceSidecar.ts 只认这五个动作（obsidian-free 的领域函数集） */
+  private sidecarHost(): SidecarHost {
+    return {
+      exists: (path) => this.vault.adapter.exists(path),
+      read: (path) => this.vault.adapter.read(path),
+      write: (path, data) => this.vault.adapter.write(path, data),
+      remove: (path) => this.vault.adapter.remove(path),
     }
-    await this.vault.adapter.write(path, serializeAccount(this.account))
   }
 
   /** 归一化后的目录布局（判定函数的入参；每次现算，全是字符串拼接，可忽略） */
@@ -1485,254 +1440,52 @@ export class MomoService {
     })
   }
 
-  /**
-   * 标签改写的公共一步：`vault.process` 里改正文行内 `#标签`，命中才再走一次
-   * `processFrontMatter` 改 frontmatter（其它字段原样保留）。
-   * removeTags / retag 共用——两步之间只剩毫秒级窗口，那毫秒里恰好补打的标签
-   * 留待下次改名（旧实现是整库扫描期间都不防）。
-   */
-  private async rewriteTagsInFile(
-    file: TFile,
-    map: (raw: string) => string | null,
-  ): Promise<{ updated: boolean }> {
-    let fmNeedsRewrite = false
-    let contentRewritten = false
-    // 正文的读-判-写都在 process 内对**现读内容**做，判定与写入同源、
-    // 无「读了旧内容再决定改不改」的窗口；未命中时原样返回（Obsidian 的 process
-    // 对原样返回不落盘，不会无谓顶新 mtime 触发整库重读）。
-    await this.vault.process(file, (raw) => {
-      const { frontmatter, content, prefix } = splitFrontmatter(raw)
-      const fmTags = fmTagList(frontmatter)
-      fmNeedsRewrite = fmTags.some((t) => map(t) !== null)
-      const rewritten = rewriteInlineTags(content, map)
-      if (rewritten === content) return raw
-      contentRewritten = true
-      // splitFrontmatter 的 prefix 就是「正文前的全部字节」（含围栏）：按前缀拼，
-      // 不靠尾切片（BUG-130e：围栏无尾随换行时尾切片会粘连）。
-      return prefix + rewritten
-    })
-    if (fmNeedsRewrite) {
-      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-        fm.tags = remapFmTags(fmTagList(fm), map)
-      })
+  // ---- 标签（批量加 / 去 / 改名 / 删除 / 修复失效标签）----
+  // C2 拆分（2026-12-30）：领域实现在 obsidian-free 的 serviceTags.ts；本文件只组装
+  // TagHost 适配器（TFile / vault.process / processFrontMatter / 索引新鲜度）并转发。
+
+  private tagHost(): TagHost {
+    return {
+      getFile: (path) => {
+        const file = this.vault.getAbstractFileByPath(path)
+        return file instanceof TFile ? file : null
+      },
+      cachedRead: (file) => (file instanceof TFile ? this.vault.cachedRead(file) : Promise.resolve('')),
+      process: (file, updater) => (file instanceof TFile ? this.vault.process(file, updater) : Promise.resolve('')),
+      processFrontMatter: (file, updater) =>
+        file instanceof TFile ? this.app.fileManager.processFrontMatter(file, updater) : Promise.resolve(),
+      getMomoFiles: () => this.momoFiles(this.layout()),
+      freshTags: (file) => {
+        const hit = this.index.get(file.path)
+        return hit && hit.entry && hit.mtime === file.stat.mtime && hit.size === file.stat.size
+          ? hit.entry.tags
+          : null
+      },
+      beginQuiet: () => this.beginQuiet(),
+      endQuiet: () => this.endQuiet(),
     }
-    return { updated: contentRewritten || fmNeedsRewrite }
   }
 
-  /**
-   * 批量添加标签（多选工具栏「添加标签」，concept-momo-tags §批量添加）：
-   * - **只写 frontmatter `tags`**，正文一个字节都不动（行内 `#标签` 是用户自己写的，插件不改）。
-   * - 经 `app.fileManager.processFrontMatter()`（Obsidian 官方 YAML 通道）：createdAt / sourceId /
-   *   用户自定义字段原样保留；新标签追加在已有 tags 之后，保留原有顺序与大小写。
-   * - **并集身份键去重**：Momo 已经含该标签——无论来自正文行内还是 frontmatter——就跳过该条、
-   *   一个字节都不写（既不制造同义重复 chip，也不制造无意义 diff）。
-   * - 串行执行，**单条失败不中断**（非破坏性操作，一条失败不该拦住其余 N−1 条；
-   *   与批量删除的「单个失败即停」刻意不同，见 docs/requirements/overview.md §6/§9）。
-   */
   async addTags(paths: readonly string[], tags: readonly string[]): Promise<AddTagsResult> {
-    const result: AddTagsResult = { updated: 0, skipped: 0, failed: 0 }
-    const add = normalizeTags(tags)
-    if (add.length === 0) return result
-
-    for (const path of paths) {
-      const file = this.vault.getAbstractFileByPath(path)
-      if (!(file instanceof TFile)) {
-        result.failed++
-        continue
-      }
-      try {
-        // 现读现判：已有标签 = 行内 ∪ frontmatter（与索引口径一致），已含就不写盘
-        const raw = await this.vault.cachedRead(file)
-        const { frontmatter, content } = splitFrontmatter(raw)
-        const existing = new Set(tagsOf(frontmatter, content).map(tagKey))
-        const missing = add.filter((t) => !existing.has(tagKey(t)))
-        if (missing.length === 0) {
-          result.skipped++
-          continue
-        }
-        await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-          // 只追加：盘上既有项原样搬运（BUG-116b——读侧的 normalizeTags 不是写侧的删除授权，
-          // 整份过一遍会把 `2024` 这类非法项、`Note`/`note` 大小写重复项连坐删掉）。
-          // missing 已按「行内 ∪ frontmatter」身份键去过重，追加不会制造同义重复。
-          fm.tags = [...fmTagList(fm), ...missing]
-        })
-        result.updated++
-      } catch (e) {
-        // 单条失败不中断：计数后继续，由 caps 层汇总成一条 Notice
-        result.failed++
-        console.error(`[Momo] 添加标签失败：${path}`, e)
-      }
-    }
-    return result
+    return tagsDomain.addTags(this.tagHost(), paths, tags)
   }
 
-  /**
-   * 批量移除标签（多选工具栏「去标签」，2026-09-22）：
-   * 从**给定的这批路径**里摘掉指定标签（精确身份键匹配，不连带子标签）。
-   *
-   * 与 addTags 的三点刻意不同，都是「移除」本身的语义决定的：
-   * - **两处一起改**：frontmatter `tags` **与**正文行内 `#标签`。添加只落 frontmatter 就够了
-   *   （标签全集是「行内 ∪ frontmatter」的并集，追加一处即可生效）；移除只改一处的话，
-   *   另一处会把标签读回来——「删了却还显示」。这条与 renameTag / deleteTag 同口径。
-   * - **只作用于传入的路径**（addTags 也一样，但这里更容易被误解）：它不是 deleteTag，
-   *   不会去动没选中的 Momo。
-   * - **精确匹配，不级联**：摘 `读书` 不会顺手摘掉 `读书/小说`（同 deleteTag）。
-   *   反过来也成立：只打 `读书/小说` 的 Momo 里没有 `读书`，所以这条不会被改动。
-   *
-   * 串行、**单条失败不中断**（与 addTags / retag 同取）；`skipped` = 一个待移除标签都没有的条数。
-   */
   async removeTags(paths: readonly string[], tags: readonly string[]): Promise<RemoveTagsResult> {
-    const result: RemoveTagsResult = { updated: 0, skipped: 0, failed: 0 }
-    const kill = normalizeTags(tags)
-    if (kill.length === 0) return result
-    // 身份键集合：比较一律走 tagKey（大小写只影响显示，见 ADR-004）
-    const killKeys = new Set(kill.map(tagKey))
-    // map 的两种返回正是 rewriteInlineTags 的契约：'' = 删掉这个 token，null = 与它无关
-    // frontmatter 项可能带 `#`（手写 `"#读书"`），与读侧同口径剥掉再比（BUG-116c 同族）
-    const map = (raw: string): string | null => (killKeys.has(tagKey(raw.trim().replace(/^#+/, ''))) ? '' : null)
-
-    for (const path of paths) {
-      const file = this.vault.getAbstractFileByPath(path)
-      if (!(file instanceof TFile)) {
-        result.failed++
-        continue
-      }
-      try {
-        const { updated } = await this.rewriteTagsInFile(file, map)
-        if (updated) result.updated++
-        else result.skipped++
-      } catch (e) {
-        // 单条失败不中断：计数后继续，由 caps 层汇总成一条 Notice
-        result.failed++
-        console.error(`[Momo] 移除标签失败：${path}`, e)
-      }
-    }
-    return result
+    return tagsDomain.removeTags(this.tagHost(), paths, tags)
   }
 
-  /**
-   * 标签改名 / 合并（读取侧维护，concept-momo-tags §标签管理）：
-   * 把 `from` 及其**整棵子树**改写为 `to`（`读书/小说` → `阅读/小说`）；
-   * 命中文件同时改 frontmatter `tags` 与正文行内 `#标签`——行内不改就会出现
-   * 「改了却还显示」的错觉（Obsidian 自己的标签改名也是全库改写）。
-   * 目标为空串 = 删除（见 deleteTag：只删精确匹配的那一个，不连带子标签）。
-   */
   async renameTag(from: string, to: string): Promise<RetagResult> {
-    const target = canonicalTagPath(to.trim().replace(/^#+/, ''))
-    if (target && !isValidTag(target)) {
-      throw new Error(copy.errors.invalidTag(to))
-    }
-    if (tagKey(from) === tagKey(target)) return { updated: 0, failed: 0 }
-    // 文档约定（上方注释）：空串 = 只删精确匹配那一个标签（与 deleteTag 同口径），
-    // 不连带子标签。非空目标才整棵子树级联。
-    return this.retag(from, target, target !== '')
+    return tagsDomain.renameTag(this.tagHost(), from, to)
   }
 
-  /** 删除标签：只删**精确相同**的那一个（删父标签不连带子标签，与改名不同） */
   async deleteTag(tag: string): Promise<RetagResult> {
-    return this.retag(tag, '', false)
+    return tagsDomain.deleteTag(this.tagHost(), tag)
   }
 
-  /**
-   * 修复失效标签：把标签里的空白**清掉**（全库唯一一种修法，见 tags/tagHealth.ts 的
-   * 定义与取舍）。`targetKeys` 缺省 = 全库都修；给了就只修这几个身份键（行内「修复」）。
-   *
-   * 与 retag 同一套纪律与同一套写盘通道（rewriteTagsInFile → frontmatter 重写）：
-   * - **正文行内一个字节都不动**。行内 `#标签` 的语法本身不含空白（tags/parse.ts 的
-   *   `[^\s#]+` 遇到空白就收），所以含空白的标签只可能住在 frontmatter 里；map 对
-   *   行内 token 一律返回 null，rewriteInlineTags 逐字保留。
-   * - 修不了的一律跳过（squeezeTagSpace 返回 null，如 `19 84` → `1984` 纯数字）。
-   *   这一条是**数据保护**：写侧 normalizeTags 会把非法标签整条丢掉，放它过去等于
-   *   用户点一下按钮就静默丢标签。
-   * - 用索引里已解析的 tags 预筛（D-08，同 retag）：全库修时预筛不省什么，但行内
-   *   单条修只碰真正带它的笔记，几千条时差别很大。
-   * - 串行、单条失败不中断；批量期间抑制 vault 事件，收尾由调用方 refresh 一次
-   *   （同 renameTag / deleteTag 的 caps 收尾）。
-   */
   async squeezeTagSpaces(targetKeys?: readonly string[]): Promise<RetagResult> {
-    const result: RetagResult = { updated: 0, failed: 0 }
-    const only = targetKeys ? new Set(targetKeys) : null
-    const map = (raw: string): string | null => {
-      if (!hasTagSpace(raw)) return null
-      if (only && !only.has(tagKey(raw))) return null
-      return squeezeTagSpace(raw)
-    }
-    const files: TFile[] = []
-    const layout = this.layout()
-    for (const f of this.momoFiles(layout)) {
-      const hit = this.index.get(f.path)
-      if (hit && hit.entry && hit.mtime === f.stat.mtime && hit.size === f.stat.size) {
-        // 索引新鲜：标签里没有含空白的那一个 → 这个文件不可能被改写。
-        // BUG-179a：entry===null（空白条目 vs 草稿）分不清，一律读一次（与 retag 同款）。
-        if (!hit.entry.tags.some((t) => map(t) !== null)) continue
-      }
-      files.push(f)
-    }
-    this.beginQuiet()
-    try {
-      for (const file of files) {
-        try {
-          const { updated } = await this.rewriteTagsInFile(file, map)
-          if (updated) result.updated++
-        } catch (e) {
-          result.failed++
-          console.error(`[Momo] 修复失效标签失败：${file.path}`, e)
-        }
-      }
-    } finally {
-      this.endQuiet()
-    }
-    return result
+    return tagsDomain.squeezeTagSpaces(this.tagHost(), targetKeys)
   }
 
-  /**
-   * 标签改写的公共实现（renameTag / deleteTag 共用）：
-   * - 每个文件一次原子的改写（见 `rewriteTagsInFile`）——两步之间只剩毫秒级窗口；
-   * - 正文只替换命中的 `#标签` token，其余字节一个都不动（代码段不参与，见 tags/parse.ts）；
-   * - 串行、单条失败不中断（与 addTags 同取），收尾由 caps 层全量 refresh 一次。
-   *
-   * D-08：先用**索引里已解析好的 tags** 预筛，只读可能命中的文件。旧实现对
-   * `getMarkdownFiles()` 的每一条 Momo 都调 rewriteTagsInFile（先 cachedRead 再
-   * 判要不要写），几千条时一次改名就是几千次串行读，且绝大多数文件与这个标签
-   * 毫无关系。索引按 path + mtime/size 判新鲜（listEntriesRun 同一条口径），
-   * 命中过缓存的条目 tags 就是盘上现状；未命中缓存的 파일 没有 tags 可判，
-   * 只能保留「读一次看看」的旧路径（宁可多读几个，不能漏改一个）。
-   */
-  private async retag(from: string, to: string, cascade: boolean): Promise<RetagResult> {
-    const result: RetagResult = { updated: 0, failed: 0 }
-    const fromKey = tagKey(from)
-    if (!fromKey) return result
-    const map = (raw: string): string | null => remapTagPath(raw, from, to, cascade)
-    const files: TFile[] = []
-    const layout = this.layout()
-    for (const f of this.momoFiles(layout)) {
-      const hit = this.index.get(f.path)
-      if (hit && hit.entry && hit.mtime === f.stat.mtime && hit.size === f.stat.size) {
-        // 索引新鲜：标签都没提这个键（含层级子树）→ 这个文件不可能被改写。
-        // BUG-179a：`hit.entry === null` 有两种含义——空白条目（真没标签）与**草稿**
-        // （readEntry 对 `draft: true` 不索引，盘上仍可能带标签）——分不清就不许拿
-        // 「无标签」跳过，必须走「读一次看看」的旧路径（D-08：宁可多读几个，不能漏改一个）。
-        const related = hit.entry.tags.some((t) => tagKey(t) === fromKey || (cascade && tagKey(t).startsWith(fromKey + '/')))
-        if (!related) continue
-      }
-      files.push(f)
-    }
-    this.beginQuiet()
-    try {
-      for (const file of files) {
-        try {
-          const { updated } = await this.rewriteTagsInFile(file, map)
-          if (updated) result.updated++
-        } catch (e) {
-          result.failed++
-          console.error(`[Momo] 标签改写失败：${file.path}`, e)
-        }
-      }
-    } finally {
-      this.endQuiet()
-    }
-    return result
-  }
 
   /**
    * 附件写盘的**串行链**（BUG-68d 落地）。
@@ -2187,15 +1940,69 @@ export class MomoService {
   }
 
   // ---- 回收（软删 / 恢复 / 彻底清除）----
+  // C2 拆分（2026-12-30）：领域实现在 obsidian-free 的 serviceTrash.ts；本文件只
+  // 组装 TrashHost 适配器（TFile / TFolder / normalizePath / Notice 的翻译）并把
+  // 公共方法原样转发——签名与行为零变化（caps.ts / settings / commands 的消费者不动）。
 
-  /** 回收目录里可用的文件名：已存在则追加 -1/-2…（与 restoreOne 的重名策略对称；工单 WO-2） */
-  private uniqueTrashName(name: string): string {
-    if (!this.vault.getAbstractFileByPath(this.trashPath(name))) return name
-    const base = name.replace(/\.md$/, '')
-    let i = 1
-    while (this.vault.getAbstractFileByPath(this.trashPath(`${base}-${i}.md`))) i++
-    return `${base}-${i}.md`
+  /** 回收域适配器：把宿主能力收成 TrashHost（serviceTrash.ts 只认它，不 import obsidian） */
+  private trashHost(): TrashHost {
+    return {
+      data: this.data,
+      exists: (path) => this.vault.getAbstractFileByPath(path) !== null,
+      getFile: (path) => {
+        const file = this.vault.getAbstractFileByPath(path)
+        return file instanceof TFile ? file : null
+      },
+      isFolder: (path) => this.vault.getAbstractFileByPath(path) instanceof TFolder,
+      trashNames: () => this.trashNames(),
+      ensureRoot: () => this.ensureRoot(),
+      rename: (file, to) => (file instanceof TFile ? this.vault.rename(file, to) : Promise.resolve()),
+      cachedRead: (file) => (file instanceof TFile ? this.vault.cachedRead(file) : Promise.resolve('')),
+      trashFile: (file) => (file instanceof TFile ? this.app.fileManager.trashFile(file) : Promise.resolve()),
+      getMarkdownFiles: () => this.vault.getMarkdownFiles(),
+      getAllFiles: () => this.vault.getFiles(),
+      resolvedLinks: () => this.app.metadataCache?.resolvedLinks ?? {},
+      normalizePath: (path) => normalizePath(path),
+      leavesShowing: (path) => this.leavesShowing(path),
+      notice: (message) => {
+        new Notice(message)
+      },
+      notesPath: () => this.notesPath(),
+      attachmentsPath: () => this.attachmentsPath(),
+      trashPath: (name) => this.trashPath(name),
+      beginQuiet: () => this.beginQuiet(),
+      endQuiet: () => this.endQuiet(),
+      persistBestEffort: () => this.persistBestEffort(),
+      listEntries: () => this.listEntries(),
+      listTrash: () => this.listTrash(),
+      listAttachmentFiles: () => this.listAttachmentFiles(),
+    }
   }
+
+  async trashMany(paths: readonly string[]): Promise<string[]> {
+    return trashDomain.trashMany(this.trashHost(), paths)
+  }
+
+  async restore(name: string): Promise<void> {
+    return trashDomain.restore(this.trashHost(), name)
+  }
+
+  async restoreAll(): Promise<number> {
+    return trashDomain.restoreAll(this.trashHost())
+  }
+
+  async restoreMany(names: readonly string[]): Promise<number> {
+    return trashDomain.restoreMany(this.trashHost(), names)
+  }
+
+  async purge(name: string): Promise<void> {
+    return trashDomain.purge(this.trashHost(), name)
+  }
+
+  async purgeAll(): Promise<number> {
+    return trashDomain.purgeAll(this.trashHost())
+  }
+
 
   /** 正在显示某个文件的标签页：删除 / 移走后要一并关掉，否则标签会跟着文件跑到回收目录。
    *  必须在 rename / delete **之前**调用（之后路径已变，按原路径就找不到了）。 */
@@ -2206,369 +2013,6 @@ export class MomoService {
       if (view instanceof FileView && view.file?.path === path) leaves.push(leaf)
     })
     return leaves
-  }
-
-  /**
-   * 批量软删（多选工具栏「删除到回收站」；单卡删除按钮传单元素数组走同一条路）：
-   * 逐条 rename + 登记，data.json 收尾只落盘一次；批量期间抑制事件刷新（见 quiet），
-   * 结束后由 caps 层做一次全量 refresh。保留「单个失败即停」语义（BUSINESS.md §4/§9，
-   * 与批量加标签的「单条失败不中断」刻意不同）：某条 rename 抛错即中止，已完成的
-   * 登记照常落盘，错误连同已删条数一起抛给 caps 层提示。
-   * 返回**实际落盘的回收文件名列表**（供 caps 层做「一步撤销」，工单 WO-5）；重名自动 -1/-2…（WO-2）。
-   */
-  async trashMany(paths: readonly string[]): Promise<string[]> {
-    const names: string[] = []
-    this.beginQuiet()
-    try {
-      await this.ensureRoot()
-      for (const path of paths) {
-        const file = this.vault.getAbstractFileByPath(path)
-        if (!(file instanceof TFile)) continue
-        // 回收目录可能已有同名文件（历史平铺在根目录的文件与 notes/ 新文件可以同名，
-        // fileNameFor 只查 notes/）→ 重名加 -1/-2…，否则 rename 会报错并让整批停在中途（工单 WO-2）
-        const stored = this.uniqueTrashName(file.name)
-        // 先记下打开着这条 Momo 的标签页（rename 之后 Obsidian 会把它们跟到 trash 目录）
-        const openLeaves = this.leavesShowing(path)
-        await this.vault.rename(file, this.trashPath(stored))
-        this.data.trash[stored] = { originalPath: path, deletedAt: new Date().toISOString() }
-        names.push(stored)
-        for (const leaf of openLeaves) leaf.detach()
-      }
-    } catch (e) {
-      throw new Error(
-        copy.errors.deletePartial({ done: names.length, reason: errMsg(e) }),
-      )
-    } finally {
-      this.endQuiet()
-      // B08：登记必须落盘（否则重载后 listTrash 给空 originalPath，恢复回退 notes/，
-      // 原路径元数据永久丢失）；但 persist 失败只提示，绝不覆盖「已删除 X 条，第 Y 条失败」
-      if (names.length > 0) await this.persistBestEffort()
-    }
-    return names
-  }
-
-  /** 恢复单条：移回原路径（占用则加序号），无登记 / 原路径不可用回退 notes 目录。
-   *  只就地清登记、不落盘，由调用方统一 persist（单条 / 全部恢复共用）。 */
-  private async restoreOne(name: string): Promise<boolean> {
-    const record = this.data.trash[name]
-    const file = this.vault.getAbstractFileByPath(this.trashPath(name))
-    if (!(file instanceof TFile)) {
-      // 文件已不存在（手工删掉等）：清掉无文件的登记
-      delete this.data.trash[name]
-      return false
-    }
-    const fallback = normalizePath(`${this.notesPath()}/${name}`)
-    const original = record?.originalPath
-    const originalDir = original ? original.slice(0, original.lastIndexOf('/')) : ''
-    // 原路径不可用（无登记 / 父目录已不存在）→ 回退 notes 目录
-    let target =
-      original &&
-      originalDir &&
-      this.vault.getAbstractFileByPath(originalDir) instanceof TFolder
-        ? original
-        : fallback
-    if (this.vault.getAbstractFileByPath(target)) {
-      // 原路径被占用 → 依次尝试 -1/-2/… 序号，直到可用（原来只试一次，重名会抛错）
-      const base = target.replace(/\.md$/, '')
-      let i = 1
-      while (this.vault.getAbstractFileByPath(normalizePath(`${base}-${i}.md`))) i++
-      target = normalizePath(`${base}-${i}.md`)
-    }
-    await this.vault.rename(file, target)
-    delete this.data.trash[name]
-    return true
-  }
-
-  /** 恢复：优先按登记原路径移回（占用则加序号），无登记/原路径占用回退 notes 目录，清除登记 */
-  async restore(name: string): Promise<void> {
-    // BUG-68a：与 trashMany 对齐——rename 的 vault 事件经 emitSoon 排 150ms 后
-    // 自己刷新一次，caps 层收尾又显式 refresh 一次，单次恢复因此跑两轮
-    // listEntries + listTrash。单条也进 quiet 窗口，事件全丢，只留 caps 那一次。
-    this.beginQuiet()
-    try {
-      await this.restoreOne(name)
-    } finally {
-      this.endQuiet()
-    }
-    // BUG-179b：与 trashMany / restoreMany / purge / purgeAll 对齐走 best-effort——
-    // 文件此刻已经移回原处，唯一还没落盘的是回收登记删除（自愈安全动作，下次启动
-    // 会清悬空键）。旧实现的严格 persist 在 data.json 只读时会把这次成功报成
-    // 「恢复失败」（Notice + 列表不刷新），反馈是错的。
-    await this.persistBestEffort()
-  }
-
-  /** 全部恢复：逐条按 restore 规则移回，登记一次性落盘；返回实际恢复的文件数 */
-  async restoreAll(): Promise<number> {
-    return this.restoreMany(this.trashNames())
-  }
-
-  /**
-   * 按名恢复一批（“删除后一步撤销”与“全部恢复”共用；工单 WO-5）：
-   * 逐条按 restore 规则移回，登记一次性落盘。不存在的名字由 restoreOne 自行清登记。
-   */
-  async restoreMany(names: readonly string[]): Promise<number> {
-    let n = 0
-    this.beginQuiet()
-    try {
-      for (const name of names) {
-        if (await this.restoreOne(name)) n++
-      }
-    } catch (e) {
-      // B08：错误带成功计数——否则报错说「失败」但文件其实已移回，误导用户
-      throw new Error(
-        copy.errors.restorePartial({ done: n, reason: errMsg(e) }),
-      )
-    } finally {
-      this.endQuiet()
-      // B08：persist 从 try 外挪进 finally，且单独 try/catch——中途 rename 失败时
-      // 已成功恢复的条目登记已落盘，内存与盘面不撕裂
-      if (names.length > 0) await this.persistBestEffort()
-    }
-    return n
-  }
-
-  /** 彻底清除（不可恢复；UI 负责二次确认）
-   *
-   *  BUG-226：语义是「用户点了彻底清除」，所以删除经 `app.fileManager.trashFile()`
-   *  跟用户偏好走（系统回收站 / `.trash` / 彻底删）——旧实现 `vault.delete(file, true)`
-   *  绕开那个设置。对插件而言结果不变：登记与列表在下面照常清掉；差别只在文件落到
-   *  哪里（偏好是回收站时用户反而还有一次找回的机会，比不可逆删除更稳）。 */
-  async purge(name: string): Promise<void> {
-    const path = this.trashPath(name)
-    const openLeaves = this.leavesShowing(path)
-    // BUG-241：附件引用要在这条笔记被删掉**之前**读盘——删完就没有第二份正文了
-    const refs = await this.trashEntryAttachmentRefs(name)
-    // BUG-68a：同 restore——vault 删除的事件刷新与 caps 收尾 refresh 会叠成
-    // 两轮全量；单条彻底删除也进 quiet 窗口，只留 caps 那一次。
-    this.beginQuiet()
-    try {
-      const file = this.vault.getAbstractFileByPath(path)
-      if (file instanceof TFile) await this.app.fileManager.trashFile(file)
-    } finally {
-      this.endQuiet()
-    }
-    delete this.data.trash[name]
-    // 先收标签再落盘：persist 放在 detach 之后 await，磁盘慢时不至于让 UI 白等多等一轮
-    for (const leaf of openLeaves) leaf.detach()
-    await this.persistBestEffort()
-    // BUG-241：笔记走了，只属于它的附件也走（还有别的笔记在用的图留下）
-    await this.purgeOrphanAttachments(new Set(refs), new Set([path]))
-  }
-
-  /** 清空回收站（不可恢复；UI 负责二次确认），返回实际删除的文件数
-   *
-   *  BUG-226：逐条经 `app.fileManager.trashFile()`（用户的删除偏好），与 purge 同口径；
-   *  失败语义也是逐条的——偏好那条路抛错时和旧的 `vault.delete` 一样往外抛，
-   *  下面 B08 的「已删 N 条」计数与登记只清成功条，都不变。 */
-  async purgeAll(): Promise<number> {
-    const names = this.trashNames()
-    const openLeaves = names.flatMap((name) => this.leavesShowing(this.trashPath(name)))
-    this.beginQuiet()
-    // 实际处理条数：中途抛错时错误信息里的「已删 N 条」必须是真的（旧写法用
-    // `names.length - Object.keys(trash).length` 反推，data.trash 里残留的
-    // 「文件已不在、登记没清」的键会让它少算，甚至算出负数）。
-    let done = 0
-    // 只有**真删成功**的那几条才进 purgedPaths（BUG-241 / BUG-243）：中途失败时留在回收站
-    // 里的笔记仍是某些附件的引用方，把它们算进「已消失」会让孤儿判据误删别人的图。
-    let failure: unknown = null
-    const purgedPaths = new Set<string>()
-    try {
-      for (const name of names) {
-        const path = this.trashPath(name)
-        const file = this.vault.getAbstractFileByPath(path)
-        if (file instanceof TFile) await this.app.fileManager.trashFile(file)
-        delete this.data.trash[name]
-        purgedPaths.add(path)
-        done++
-      }
-    } catch (e) {
-      // B08：带已删条数的错误信息，避免「报失败但其实删了」的误导。
-      // 不在这里抛：先把附件扫尾跑完（下面），再抛同一个错。
-      failure = e
-    } finally {
-      this.endQuiet()
-      // B08：登记落盘进 finally + 单独 try/catch，失败只提示、不覆盖主错误
-      await this.persistBestEffort()
-      for (const leaf of openLeaves) leaf.detach()
-    }
-    // BUG-243：「清空回收站」这一步顺带把附件目录里**没有任何笔记引用**的孤儿清掉。
-    // 它自然覆盖刚被删掉那几条笔记自己的图（此刻已无人引用），所以这一步不再单独收集候选。
-    const swept = await this.sweepOrphanAttachments(purgedPaths)
-    if (swept > 0) new Notice(copy.trash.notice.orphansSwept(swept))
-    if (failure !== null) {
-      throw new Error(
-        copy.errors.purgePartial({
-          done,
-          reason: errMsg(failure),
-        }),
-      )
-    }
-    return done
-  }
-
-  /**
-   * 回收站条目引用的附件路径（BUG-241）。**必须在笔记文件被删掉之前调用**——
-   * 删完就没有第二份正文了。相对链接按登记的 `originalPath` 目录解析：笔记搬进
-   * 回收目录后，`../attachments/x.png` 这类写法只有在原目录下才成立；
-   * 登记缺失（极少数降级路径）时退回回收目录内的路径，notes/ 与 trash/ 同层时结果一致。
-   */
-  private async trashEntryAttachmentRefs(name: string): Promise<string[]> {
-    const file = this.vault.getAbstractFileByPath(this.trashPath(name))
-    if (!(file instanceof TFile)) return []
-    let raw: string
-    try {
-      raw = await this.vault.cachedRead(file)
-    } catch (e) {
-      console.debug(`[Momo] 彻底删除时读不到笔记正文，跳过附件清理：${file.path}`, e)
-      return []
-    }
-    const notePath = this.data.trash[name]?.originalPath || file.path
-    return embeddedAttachments(raw, notePath, this.attachmentsPath())
-  }
-
-  /**
-   * 「这个附件还有人在用」的判据集（BUG-241），两道一起看：
-   *   ① 宿主的链接索引 `resolvedLinks`——只查内存索引、不读正文，且**覆盖全库**
-   *      （别的非 Momo 笔记把 Momo 附件嵌进自己正文时，删图等于拆掉别人的文章）；
-   *   ② 其余 Momo 条目现读现算——索引可能还没跟上刚落盘的链接；宿主没有该索引
-   *      （测试假件 / 极端情况）时这是唯一判据。
-   * `purgedPaths` 里那几条（正在被彻底删掉的回收站条目）不算「别人」。
-   */
-  private async stillReferencedAttachments(purgedPaths: ReadonlySet<string>): Promise<Set<string>> {
-    const root = this.attachmentsPath()
-    const kept = new Set<string>()
-    for (const [source, dests] of Object.entries(this.app.metadataCache?.resolvedLinks ?? {})) {
-      if (purgedPaths.has(source)) continue
-      for (const target of Object.keys(dests)) kept.add(normalizePath(target))
-    }
-    for (const entry of await this.listEntries()) {
-      for (const path of linkedAttachments(entry.content, entry.path, root)) kept.add(path)
-    }
-    for (const item of await this.listTrash()) {
-      if (purgedPaths.has(item.entry.path)) continue
-      const notePath = item.record.originalPath || item.entry.path
-      for (const path of linkedAttachments(item.entry.content, notePath, root)) kept.add(path)
-    }
-    return kept
-  }
-
-  /**
-   * 「这个附件还有人在用」的**全库**判据集（BUG-243，清空回收站的孤儿扫描专用）。
-   * 比 `stillReferencedAttachments` 宽、也贵，三路取并集：
-   *   ① 宿主的链接索引 `resolvedLinks`（不读正文，覆盖全库已解析的链接）；
-   *   ② **全库 markdown 正文**（非 Momo 笔记、回收站里的笔记、草稿都在内）——补宿主
-   *      索引照不到的形状（`<img src>` 这类 HTML 图片、指到错路径的旧链接）；
-   *   ③ 画布 `.canvas` 的 `"file"` 字段——宿主不解析画布，那些边不在 resolvedLinks 里。
-   *
-   * 为什么单条彻底删除不用这一把（用它的是 `purge` 那条路的 `stillReferencedAttachments`）：
-   * 判据面与动作面**配平**。单条删除只清「这条笔记自己的图」，Momo 索引 + 宿主链接图
-   * 足够；清空回收站要判「**全库**没有任何人引用」，才值得把全库正文过一遍
-   * （一次全量 cachedRead，只在用户点那颗全局按钮时付一次）。
-   *
-   * 任何一份正文读不到就**上抛**：调用方据此整体放弃清理——读不到的那一篇可能正是
-   * 某个附件的唯一引用方，猜不得（宁可留着孤儿，不可误删在用的图）。
-   */
-  private async vaultReferencedAttachments(purgedPaths: ReadonlySet<string>): Promise<Set<string>> {
-    const root = this.attachmentsPath()
-    const prefix = `${root}/`
-    const kept = new Set<string>()
-    for (const [source, dests] of Object.entries(this.app.metadataCache?.resolvedLinks ?? {})) {
-      if (purgedPaths.has(source)) continue
-      for (const target of Object.keys(dests)) kept.add(normalizePath(target))
-    }
-    for (const file of this.vault.getMarkdownFiles()) {
-      if (purgedPaths.has(file.path)) continue
-      const raw = await this.vault.cachedRead(file)
-      for (const path of linkedAttachments(raw, file.path, root)) kept.add(path)
-    }
-    for (const file of this.vault.getFiles()) {
-      if (file.extension !== 'canvas' || purgedPaths.has(file.path)) continue
-      const raw = await this.vault.cachedRead(file)
-      for (const m of raw.matchAll(CANVAS_FILE_RE)) {
-        // 画布存的是 vault 相对路径（不是相对画布目录），所以直接归一后比前缀
-        const path = normalizePath((m[1] ?? '').trim())
-        if (path !== '' && path.startsWith(prefix)) kept.add(path)
-      }
-    }
-    return kept
-  }
-
-  /**
-   * 彻底删除的收尾：把候选附件里「没有任何其它笔记引用」的清掉（BUG-241）。
-   *
-   * 三条纪律：
-   *   · 只在附件目录内动手（前缀双保险，候选本来就已滤过一遍）；
-   *   · 判据拿不到（读盘 / 索引异常）就**一条都不删**——宁可留孤儿图，不可误删别处在用的图；
-   *   · 单条失败只记日志、不打断：笔记已经删了，图片清不掉不该把整次彻底删除报成失败。
-   * 删除同样经 `fileManager.trashFile`（BUG-226 同口径，跟用户的删除偏好走）。
-   */
-  private async purgeOrphanAttachments(
-    candidates: ReadonlySet<string>,
-    purgedPaths: ReadonlySet<string>,
-  ): Promise<void> {
-    if (candidates.size === 0) return
-    let kept: Set<string>
-    try {
-      kept = await this.stillReferencedAttachments(purgedPaths)
-    } catch (e) {
-      console.debug('[Momo] 附件引用扫描失败，本次不清理附件', e)
-      return
-    }
-    const prefix = `${this.attachmentsPath()}/`
-    this.beginQuiet()
-    try {
-      for (const path of candidates) {
-        if (!path.startsWith(prefix) || kept.has(path)) continue
-        const file = this.vault.getAbstractFileByPath(path)
-        if (!(file instanceof TFile)) continue
-        try {
-          await this.app.fileManager.trashFile(file)
-        } catch (e) {
-          console.debug(`[Momo] 附件清理失败，已跳过：${path}`, e)
-        }
-      }
-    } finally {
-      this.endQuiet()
-    }
-  }
-
-  /**
-   * 清空回收站的收尾：把附件目录里**没有任何笔记引用**的孤儿文件一并清掉（BUG-243），
-   * 返回实际清掉的文件数。用户报障「每次点清空回收站时应该自动识别孤儿附件并删掉」。
-   *
-   * 与 `purgeOrphanAttachments` 同源的三条纪律（判据拿不到就一个都不删 / 单条失败只记日志 /
-   * 删除经 `fileManager.trashFile`），差别只有判据面：这里走全库那一把
-   * （`vaultReferencedAttachments`），因为「孤儿」= **全库**没人引用。
-   *
-   * 范围：`attachmentsDir` 的**直接子项**——与 `listAttachmentFiles`（统计页）同一口径，
-   * 插件的图片落点就只有这一层；子目录里的文件不碰（不是插件写的，也拿不到同一份清单）。
-   */
-  private async sweepOrphanAttachments(purgedPaths: ReadonlySet<string>): Promise<number> {
-    let kept: Set<string>
-    try {
-      kept = await this.vaultReferencedAttachments(purgedPaths)
-    } catch (e) {
-      console.debug('[Momo] 附件引用扫描失败，本次不清孤儿附件', e)
-      return 0
-    }
-    let removed = 0
-    this.beginQuiet()
-    try {
-      for (const file of await this.listAttachmentFiles()) {
-        if (kept.has(file.path)) continue
-        const target = this.vault.getAbstractFileByPath(file.path)
-        if (!(target instanceof TFile)) continue
-        try {
-          await this.app.fileManager.trashFile(target)
-          removed++
-        } catch (e) {
-          console.debug(`[Momo] 孤儿附件清理失败，已跳过：${file.path}`, e)
-        }
-      }
-    } finally {
-      this.endQuiet()
-    }
-    return removed
   }
 
   // ---- 附件统计（v0.6.0）----

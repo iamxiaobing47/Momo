@@ -188,6 +188,24 @@ export const statsPage = {
   },
 
 
+
+  /** Year-in-review card (formerly roadmap §8, implemented): browse by year, drill down, no vault writes */
+  yearRecap: {
+    title: 'Year in review',
+    year: (year: number): string => `${year}`,
+    prev: 'Previous year',
+    next: 'Next year',
+    empty: 'No entries in this year',
+    total: 'Written this year',
+    activeDays: 'Active days',
+    totalChars: 'Characters written',
+    longestStreak: 'Longest streak',
+    bestDay: 'Most productive day',
+    bestMonth: 'Most productive month',
+    topTags: 'Top tags',
+    longestNote: 'Longest note',
+  },
+
   /** Attachments card */
   attachments: {
     total: 'Total attachments',

@@ -10,6 +10,7 @@ import { monthAxis, monthShort, trendBarDays } from './format'
 import { GroupHead } from './cells'
 import { EmptyState } from '../kit'
 import { RangeEditor } from './RangeEditor'
+import { YearRecap } from './YearRecap'
 import { OverviewStrip } from './cards'
 import { selectVisibleCards, type StatsCardContext, type StatsCardManifest } from '../registry/statsCards'
 import type { StatsDrill, TrendBarPoint } from './types'
@@ -226,6 +227,9 @@ export function StatsPage() {
 
       {/* 自定义范围编辑条（v0.5.4）：顶栏「自定义」翻开 / 当前就是 custom 时常驻 */}
       {(statsRangeEditing || statsRange === 'custom') && <RangeEditor />}
+
+      {/* 年度回忆（原 roadmap §8，已落地）：按年回看 / 指标可下钻 / 纯派生不写 vault */}
+      <YearRecap entries={entries} drill={drill} />
 
       {/* 规模层：hero 卡（章节层之外，当前只有核心指标行） */}
       {cards.map((c) =>

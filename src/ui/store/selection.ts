@@ -24,6 +24,7 @@ export type SelectionSlice = Pick<
   | 'setSelected'
   | 'clearSelected'
   | 'selectAll'
+  | 'invertSelection'
   | 'openTagPicker'
   | 'toggleTagPicker'
   | 'closeTagPicker'
@@ -67,6 +68,18 @@ export function createSelectionSlice({ set, get }: StoreActions): SelectionSlice
      */
     selectAll(paths) {
       set({ selected: new Set(paths) })
+    },
+
+    /**
+     * 反选（顶栏「反选」按钮）：入参与 selectAll 相同——当前可见列表的路径。
+     * 结果 = 可见列表里**当前没选中**的那些（可见列表外的旧选中一并清掉，
+     * 与「全选 = 与用户看到的一致」同一口径）。
+     */
+    invertSelection(paths) {
+      const cur = get().selected
+      const next = new Set<string>()
+      for (const p of paths) if (!cur.has(p)) next.add(p)
+      set({ selected: next })
     },
 
     /**

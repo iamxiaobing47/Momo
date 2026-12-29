@@ -18,6 +18,8 @@ export interface CardGroupProps {
   items: MomoEntry[]
   /** 置顶组：常驻最上、不参与日期分组，加 momo-group-pinned */
   pinned?: boolean
+  /** 「相关」候选池（当前可见列表） */
+  pool?: readonly MomoEntry[]
 }
 
 /**
@@ -26,26 +28,32 @@ export interface CardGroupProps {
  * 抽出来是为了让分组骨架与「卡片流长什么样」分开：列表的日期组与置顶组共用
  * 这一份平铺，复制一份就会两张皮（窗口化策略改一边忘一边）。
  */
-export function EntryFlow({ items }: { items: MomoEntry[] }): React.JSX.Element {
+export function EntryFlow({
+  items,
+  pool,
+}: {
+  items: MomoEntry[]
+  pool?: readonly MomoEntry[]
+}): React.JSX.Element {
   return (
     <div className="momo-flow">
       {items.map((e, i) => (
         <WindowSlot key={e.path} path={e.path} index={i}>
-          <Card entry={e} />
+          <Card entry={e} relatedPool={pool} />
         </WindowSlot>
       ))}
     </div>
   )
 }
 
-export function CardGroup({ label, items, pinned = false }: CardGroupProps): React.JSX.Element {
+export function CardGroup({ label, items, pinned = false, pool }: CardGroupProps): React.JSX.Element {
   return (
     <section className={`momo-group${pinned ? ' momo-group-pinned' : ''}`}>
       <div className="momo-group-head">
         <span className="momo-group-title">{label}</span>
         <span className="momo-group-rule" />
       </div>
-      <EntryFlow items={items} />
+      <EntryFlow items={items} pool={pool} />
     </section>
   )
 }

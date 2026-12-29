@@ -75,6 +75,7 @@ function renderGroups(ctx: DensityContext): React.JSX.Element {
       {pinnedList.length > 0 && (
         <CardGroup
           items={pinnedList}
+          pool={ctx.list}
           label={
             <>
               <Icon name="pin" size={12} strokeWidth={2.4} />
@@ -85,7 +86,7 @@ function renderGroups(ctx: DensityContext): React.JSX.Element {
         />
       )}
       {dateGroups.map((g) => (
-        <CardGroup key={g.key} items={g.entries} label={g.label} />
+        <CardGroup key={g.key} items={g.entries} label={g.label} pool={ctx.list} />
       ))}
     </>
   )

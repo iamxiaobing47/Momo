@@ -186,6 +186,24 @@ export const statsPage = {
     coverage: 'カバー率',
   },
 
+
+  /** 年間ふりかえりカード（旧 roadmap §8、実装済み）：年ごとに見返す・ドリルダウン・vault に書かない */
+  yearRecap: {
+    title: '年間ふりかえり',
+    year: (year: number): string => `${year}年`,
+    prev: '前の年',
+    next: '次の年',
+    empty: 'この年の記録はまだありません',
+    total: 'この年に書いた',
+    activeDays: '記録した日数',
+    totalChars: '書いた文字数',
+    longestStreak: '最長連続記録',
+    bestDay: '最も多く書いた日',
+    bestMonth: '最も多く書いた月',
+    topTags: 'よく使うタグ',
+    longestNote: '最長のノート',
+  },
+
   /** 添付統計カード */
   attachments: {
     total: '添付の総数',

@@ -41,6 +41,9 @@ export const review = {
   step: (d: { index: number; total: number }): string => `${d.total}枚中 ${d.index}枚目`,
   /** 連続記録：`12日連続` */
   streak: (days: number): string => `${days}日連続`,
+  /** 往年の今日：`2年前` / `去年の今日` */
+  yearsAgo: (years: number): string => (years <= 1 ? '去年の今日' : `${years}年前`),
+
   prev: '前へ',
   next: '次へ',
 

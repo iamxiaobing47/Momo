@@ -35,6 +35,8 @@ export const card = {
     sourceGone: 'The card changed. Close this dialog and try again.',
     renderFailed: 'Could not generate the image. Please try again.',
   },
+  /** 卡片下方「相关」行（相似 Momo，ADR-005 第 3 项）的标签 */
+  related: 'Related',
   /** Backfill trace: hover tip on the small calendar before the card timestamp */
   backfilled: {
     tip: 'Backfilled from a past day: created on that day, modified just now',

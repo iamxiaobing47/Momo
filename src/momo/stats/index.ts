@@ -78,6 +78,8 @@ export {
 } from './constants'
 
 export { computeStats } from './compute'
+export type { YearRecap, YearRecapTopTag } from './yearRecap'
+export { computeYearRecap, yearRecapMonthDays, yearsWithEntries } from './yearRecap'
 export { computeAttachmentStats } from './attachments'
 export { computeReviewCoverage } from './coverage'
 export { statsDrillDays, shiftDayCalls, resetShiftDayCalls } from './window'

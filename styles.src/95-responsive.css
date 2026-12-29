@@ -414,3 +414,63 @@
     font-size: var(--momo-fs-2);
   }
 }
+
+/* ---- 触屏设备（移动端 / 平板）----
+   manifest 已允许移动端（isDesktopOnly: false）：这里做三件只有触屏才成立的事——
+   ① 卡片操作行不再靠 hover 才显实（触屏没有 hover，半隐的 0.45 永远不亮）；
+   ② 22px 的卡片操作 / 翻页 / 标签等小目标放大到 32px 起，弹层按钮 36px；
+   ③ ≤560 容器档原先为窄桌面面板收起的搜索框与模式分段在触屏上翻回来——
+     移动端没有可拉的侧栏，侧栏被 CSS 隐藏后模式入口只剩这一处，搜索也只剩这里。 */
+@media (pointer: coarse) {
+  .momo-app .momo-card-actions {
+    opacity: 1;
+  }
+
+  .momo-app .momo-card-act {
+    width: 32px;
+    height: 32px;
+  }
+
+  .momo-app .momo-textbtn {
+    min-height: 34px;
+  }
+
+  .momo-app .momo-pop-btn,
+  .momo-app .momo-pop-textbtn {
+    min-height: 36px;
+  }
+
+  .momo-app .momo-input-clear {
+    width: 28px;
+    height: 28px;
+  }
+
+  .momo-app .momo-recap-nav {
+    width: 32px;
+    height: 32px;
+  }
+
+  .momo-app .momo-recap-tag {
+    height: 32px;
+  }
+
+  .momo-app .momo-recap-longest {
+    min-height: 44px;
+  }
+
+  .momo-app .momo-share-toggle {
+    height: 32px;
+  }
+
+  @container (max-width: 560px) {
+    .momo-app .momo-search-wrap {
+      display: inline-flex;
+      flex: 1 1 100%;
+      width: auto;
+    }
+
+    .momo-app .momo-topbar .momo-topbar-modes {
+      display: block;
+    }
+  }
+}

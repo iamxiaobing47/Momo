@@ -147,7 +147,7 @@ export function sanitizeCardShareDom(
     button.replaceWith(span)
   })
 
-  root.querySelectorAll<HTMLElement>('.momo-card-actions, .momo-card-pinmark').forEach((el) => el.remove())
+  root.querySelectorAll<HTMLElement>('.momo-card-actions, .momo-card-pinmark, .momo-card-related').forEach((el) => el.remove())
   root.querySelectorAll<HTMLElement>('.momo-card-meta .momo-flex1').forEach((el) => el.remove())
   for (const card of [root, ...Array.from(root.querySelectorAll<HTMLElement>('.momo-card'))]) {
     if (!card.classList.contains('momo-card')) continue

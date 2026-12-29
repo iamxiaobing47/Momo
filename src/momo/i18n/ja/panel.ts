@@ -48,7 +48,7 @@ export const panel = {
     resizeAria: 'ドラッグでサイドバーの幅を調整',
   },
 
-  searchPlaceholder: 'ノートを検索',
+  searchPlaceholder: 'ノートを検索（空白AND・-除外・"句"）',
 
   /** 表示密度の切り替え（セグメントコントロール） */
   density: {
@@ -77,6 +77,7 @@ export const panel = {
   select: {
     enter: '複数選択',
     all: 'すべて選択',
+    invert: '選択を反転',
     exit: '選択を終了',
     cancelAria: '選択をキャンセル',
     /** 下部のフローティングバー：`3件選択中` */

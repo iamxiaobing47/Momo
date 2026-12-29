@@ -40,6 +40,9 @@ export const review = {
   step: (d: { index: number; total: number }): string => `第 ${d.index} 张 / 共 ${d.total} 张`,
   /** 连续记录：`连续 12 天` */
   streak: (days: number): string => `连续 ${days} 天`,
+  /** 往年今日：`2 年前` / `去年今日` */
+  yearsAgo: (years: number): string => (years <= 1 ? '去年今日' : `${years} 年前`),
+
   prev: '上一个',
   next: '下一个',
 

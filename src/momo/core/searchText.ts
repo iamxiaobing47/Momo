@@ -65,8 +65,9 @@ export function searchableContentOf(content: string): string {
   return searchTextOf(removeInlineTags(content))
 }
 
-/** 正文 / 查询词 → 归一化串（小写、无空白、无 Markdown 标记） */
-export function searchTextOf(text: string): string {
+/** 剥 Markdown 语法但**保留空白 / 换行**（查询语法解析前先走这一趟，`## 标题` 这种
+ *  带空格的标题 / 列表查询才会先去掉前缀，剩下的词再按空格分 AND）。 */
+function stripMarkdownSyntax(text: string): string {
   if (text === '') return ''
   let out = text
     .replace(FENCE_LINE_RE, '')
@@ -81,12 +82,130 @@ export function searchTextOf(text: string): string {
     if (next === out) break
     out = next
   }
+  return out.replace(
+    LINK_RE,
+    (_m: string, img?: string, wiki?: string, link?: string, ref?: string): string =>
+      img ?? wiki ?? link ?? ref ?? '',
+  )
+}
+
+/** 正文 / 查询词 → 归一化串（小写、无空白、无 Markdown 标记） */
+export function searchTextOf(text: string): string {
+  if (text === '') return ''
+  return stripMarkdownSyntax(text).replace(BLANK_RE, '').toLowerCase()
+}
+
+// ---- 查询语法（搜索增强）----
+//
+// 旧实现把整个查询串归一化成一个连续子串：搜「读书 笔记」被归一成「读书笔记」，
+// 两词中间隔着别的字就永远搜不到。现在按**空格分词**（AND），支持三种写法：
+//   · `词`       正词：正文归一化串里必须包含它；多个正词全部命中（AND）
+//   · `"短语"`   短语：引号里的空白保留为一个整体（归一化后仍去空白，等价于连续匹配）
+//   · `-词`      排除：正文归一化串里不能包含它（`-"短语"` 同理）
+// 归一化仍统一走 searchTextOf（与正文同一把尺子）；纯空白查询 = 不过滤，
+// 输入非空但归一化后什么都不剩（如 `---`、单独的 `-`、`""`）= 无命中（调用方判）。
+
+/** 查询里的一个原始 token（未归一化） */
+interface RawQueryToken {
+  text: string
+  negated: boolean
+}
+
+/** 空格分词 + 双引号短语 + 前导 `-` 排除；引号内支持 `\"` 转义 */
+function tokenizeQuery(raw: string): RawQueryToken[] {
+  const src = stripMarkdownSyntax(raw)
+  const out: RawQueryToken[] = []
+  let i = 0
+  while (i < src.length) {
+    while (i < src.length && /\s/.test(src[i])) i++
+    if (i >= src.length) break
+    let negated = false
+    // 单个前导 `-` 才是排除；`--` / `---` 当字面 token（继续走 searchTextOf 归一化），
+    // 保持旧口径「纯规则线 --- 归一化成空 → 无命中」而不是「排除 -- → 匹配全库」。
+    if (src[i] === '-' && i + 1 < src.length && raw[i + 1] !== '-') {
+      negated = true
+      i++
+    }
+    let text = ''
+    while (i < src.length && !/\s/.test(src[i])) {
+      if (src[i] === '"') {
+        i++
+        while (i < src.length && src[i] !== '"') {
+          if (src[i] === '\\' && i + 1 < src.length) {
+            text += raw[i + 1]
+            i += 2
+          } else {
+            text += src[i]
+            i++
+          }
+        }
+        if (i < src.length && src[i] === '"') i++
+      } else {
+        text += src[i]
+        i++
+      }
+    }
+    if (text !== '') out.push({ text, negated })
+  }
   return out
-    .replace(
-      LINK_RE,
-      (_m: string, img?: string, wiki?: string, link?: string, ref?: string): string =>
-        img ?? wiki ?? link ?? ref ?? '',
-    )
-    .replace(BLANK_RE, '')
-    .toLowerCase()
+}
+
+export interface SearchQuery {
+  /** 必须全部命中的正词（AND；已 searchTextOf 归一化） */
+  include: string[]
+  /** 必须全部不命中的排除词（已 searchTextOf 归一化） */
+  exclude: string[]
+}
+
+/** 查询串 → 归一化后的正词 / 排除词列表（保序去重） */
+export function parseSearchQuery(raw: string): SearchQuery {
+  const include: string[] = []
+  const exclude: string[] = []
+  const seenInclude = new Set<string>()
+  const seenExclude = new Set<string>()
+  for (const tok of tokenizeQuery(raw)) {
+    const term = searchTextOf(tok.text)
+    if (term === '') continue
+    if (tok.negated) {
+      if (!seenExclude.has(term)) {
+        seenExclude.add(term)
+        exclude.push(term)
+      }
+    } else if (!seenInclude.has(term)) {
+      seenInclude.add(term)
+      include.push(term)
+    }
+  }
+  return { include, exclude }
+}
+
+/** 查询是否没有任何有效词（纯空白 / 纯标记噪声如 `---` / `|`） */
+export function searchQueryIsEmpty(q: SearchQuery): boolean {
+  return q.include.length === 0 && q.exclude.length === 0
+}
+
+/** 归一化正文是否命中查询：正词全含（AND）、排除词全不含 */
+export function matchesSearchText(haystack: string, q: SearchQuery): boolean {
+  for (const term of q.include) if (!haystack.includes(term)) return false
+  for (const term of q.exclude) if (haystack.includes(term)) return false
+  return true
+}
+
+/**
+ * 高亮用的正词表（不含排除词）：同时给「保留空白小写」与「归一化写法」两种候选，
+ * 去重后按长度降序——这样 `"foo bar"` 在渲染后的 DOM 文本里也能找到对应片段
+ * （渲染文本里没有 Markdown 标记，但可能保留空格）。
+ */
+export function searchHighlightTerms(raw: string): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const tok of tokenizeQuery(raw)) {
+    if (tok.negated) continue
+    for (const candidate of [tok.text.trim().toLowerCase(), searchTextOf(tok.text)]) {
+      if (candidate === '' || seen.has(candidate)) continue
+      seen.add(candidate)
+      out.push(candidate)
+    }
+  }
+  return out.sort((a, b) => b.length - a.length)
 }

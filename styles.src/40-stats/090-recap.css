@@ -1,0 +1,164 @@
+/* 年度回忆卡片（原 roadmap §8，已落地）：按年回看 / 指标可下钻 / 纯派生不写 vault。
+   数据口径在 momo/stats/yearRecap.ts；本片只管这一张卡的外观。 */
+
+.momo-recap-card {
+  gap: 4px;
+}
+
+.momo-recap-card .momo-card-head {
+  margin-bottom: 12px;
+}
+
+.momo-recap-years {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.momo-app .momo-recap-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--dp-border);
+  border-radius: var(--momo-r-pill);
+  background: transparent;
+  color: var(--dp-text-2);
+  cursor: pointer;
+}
+
+.momo-app .momo-recap-nav:hover:where(:not(:disabled)) {
+  border-color: var(--dp-accent);
+  color: var(--dp-accent);
+  background: var(--dp-pill);
+}
+
+.momo-app .momo-recap-nav:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.momo-recap-year {
+  min-width: 48px;
+  text-align: center;
+  font-size: var(--momo-fs-2);
+  font-weight: 600;
+  color: var(--dp-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.momo-recap-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0 20px;
+}
+
+.momo-recap-months {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 44px;
+  margin-top: 14px;
+  border-bottom: 1px solid var(--dp-line);
+}
+
+.momo-recap-month {
+  display: flex;
+  align-items: flex-end;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.momo-recap-month-fill {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--dp-accent-3);
+}
+
+.momo-recap-month-zero {
+  background: var(--dp-line);
+}
+
+.momo-recap-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.momo-recap-section-label {
+  flex-shrink: 0;
+  font-size: var(--momo-fs-2);
+  color: var(--dp-text-3);
+}
+
+.momo-recap-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.momo-app .momo-recap-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--dp-border);
+  border-radius: var(--momo-r-pill);
+  background: transparent;
+  color: var(--dp-text-2);
+  font-size: var(--momo-fs-2);
+  cursor: pointer;
+}
+
+.momo-app .momo-recap-tag:hover {
+  border-color: var(--dp-accent);
+  color: var(--dp-accent);
+  background: var(--dp-pill);
+}
+
+.momo-recap-tag-count {
+  color: var(--dp-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.momo-app .momo-recap-longest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--dp-border);
+  border-radius: var(--momo-r-3);
+  background: transparent;
+  color: var(--dp-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.momo-app .momo-recap-longest:hover {
+  border-color: var(--dp-accent);
+  background: var(--dp-pill);
+}
+
+.momo-recap-longest-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--momo-fs-3);
+  color: var(--dp-text);
+}
+
+.momo-recap-empty {
+  padding: 4px 0;
+  font-size: var(--momo-fs-3);
+  color: var(--dp-text-3);
+}

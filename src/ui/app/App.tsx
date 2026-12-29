@@ -77,6 +77,7 @@ export function App() {
       clearDrill: s.clearDrill,
       setSelectMode: s.setSelectMode,
       selectAll: s.selectAll,
+      invertSelection: s.invertSelection,
       toggleTagPicker: s.toggleTagPicker,
       closeTagPicker: s.closeTagPicker,
       setSelected: s.setSelected,
@@ -102,7 +103,7 @@ export function App() {
     })),
   )
 
-  const { setSearch, setPrefs, selectAll } = actions
+  const { setSearch, setPrefs, selectAll, invertSelection } = actions
   const { selectMode, selectedCount, tagPicker } = selectState
   const { reviewBatch } = reviewPrefs
 
@@ -162,7 +163,7 @@ export function App() {
 
   /** 全选 / Ctrl+A 都作用在**当前可见的列表**：列表模式 = 筛选 + 排序后的结果；
    *  回顾模式 = 当前这一批（UI-9：回顾里也可多选）。与用户看到的一致。
-   *  （反选只在计划里，见 docs/requirements/roadmap.md §4。） */
+   *  反选（invertSelection）同样以它为准：结果 = 可见列表里当前未选中的那些。 */
   const visibleEntries = mode === 'review' ? reviewBatch : list
 
   const onSearchInput = (v: string): void => {
@@ -233,6 +234,7 @@ export function App() {
         onMode={session.goMode}
         onSearchInput={onSearchInput}
         onSelectAll={() => selectAll(visibleEntries.map((entry) => entry.path))}
+        onInvertSelection={() => invertSelection(visibleEntries.map((entry) => entry.path))}
         onEnterSelectMode={session.enterSelectMode}
         onExitSelectMode={session.exitSelectMode}
         onCloseTagPicker={actions.closeTagPicker}

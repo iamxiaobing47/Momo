@@ -42,6 +42,9 @@ export const review = {
   step: (d: { index: number; total: number }): string => `Card ${d.index} of ${d.total}`,
   /** Streak: `12-day streak` */
   streak: (days: number): string => `${days}-day streak`,
+  /** On this day: `2 years ago` / `A year ago today` */
+  yearsAgo: (years: number): string => (years <= 1 ? 'A year ago today' : `${years} years ago`),
+
   prev: 'Previous',
   next: 'Next',
 

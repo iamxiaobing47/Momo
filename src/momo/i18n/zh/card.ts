@@ -35,6 +35,8 @@ export const card = {
     sourceGone: '卡片已变化，请关闭后重试',
     renderFailed: '生成图片失败，请重试',
   },
+  /** 卡片下方「相关」行（相似 Momo，ADR-005 第 3 项）的标签 */
+  related: '相关',
   /** 补记痕迹（卡片元信息行日期戳前那枚小日历的 hover 说明） */
   backfilled: {
     tip: '这条是从过去补记的：创建时间在补的那天，修改时间是刚刚',

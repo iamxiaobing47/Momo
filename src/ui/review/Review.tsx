@@ -57,6 +57,11 @@ export function Review() {
   const streak = useMemo(() => streakOfDays(new Set(entries.map(dayOfCached)), today), [entries, today])
   const entry = batch[index]
   const isDone = batch.length > 0 && index >= batch.length
+  // 往年今日扩展（长期视角）：同月同日的历史条目给「N 年前」徽标，其余抽法不显示。
+  const yearsAgo =
+    reviewMode === 'onthisday' && entry
+      ? Math.max(1, Number(today.slice(0, 4)) - Number(dayOfCached(entry).slice(0, 4)))
+      : 0
 
   // 键盘走完一轮：← → 切换、空格 / Enter = 下一个、Esc = 结束回顾。
   // 监听挂在回顾区自身（不是 window）：焦点在别的编辑器里按方向键不该动这里。
@@ -149,7 +154,7 @@ export function Review() {
       onKeyDown={onKeyDown}
     >
       <div className="momo-review-col">
-        <ReviewHeader index={index} total={batch.length} streak={streak} />
+        <ReviewHeader index={index} total={batch.length} streak={streak} yearsAgo={yearsAgo} />
 
         {/* 回顾档这一张 = 主页面上那一张（2026-10-13 用户裁决）：只多一个
             filtersLocked——标签 / 地点胶囊只作展示，不筛这批快照 */}

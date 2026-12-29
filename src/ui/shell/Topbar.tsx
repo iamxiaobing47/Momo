@@ -50,6 +50,7 @@ export interface TopbarProps {
   /** 当前可见条目数（多选态的「全选」按钮据此禁用） */
   visibleCount: number
   onSelectAll: () => void
+  onInvertSelection: () => void
   onExitSelectMode: () => void
   onEnterSelectMode: () => void
   /** 切模式（侧栏菜单 / 本文件的窄档模式分段共用） */
@@ -72,6 +73,7 @@ export function Topbar({
   onSearchInput,
   visibleCount,
   onSelectAll,
+  onInvertSelection,
   onExitSelectMode,
   onEnterSelectMode,
   onMode,
@@ -127,6 +129,7 @@ export function Topbar({
         <SelectModeControls
           visibleCount={visibleCount}
           onSelectAll={onSelectAll}
+          onInvertSelection={onInvertSelection}
           onExitSelectMode={onExitSelectMode}
         />
       ) : (

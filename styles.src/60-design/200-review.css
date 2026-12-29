@@ -33,6 +33,13 @@
   margin-bottom: 10px;
 }
 
+.momo-review-top-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .momo-review-step,
 .momo-review-streak {
   font-size: var(--momo-fs-3);
@@ -41,6 +48,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.momo-review-years {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--momo-r-pill);
+  background: var(--momo-accent-soft);
+  color: var(--momo-accent);
+  font-size: var(--momo-fs-2);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .momo-review-bar {

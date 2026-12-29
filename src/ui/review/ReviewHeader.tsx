@@ -12,14 +12,19 @@ export interface ReviewHeaderProps {
   total: number
   /** 连续记录天数；≤0 时 streak 整段不渲染 */
   streak: number
+  /** 往年今日：这条笔记距今几年（≥1 才渲染「N 年前」徽标；其他抽法传 0） */
+  yearsAgo?: number
 }
 
-export function ReviewHeader({ index, total, streak }: ReviewHeaderProps): React.JSX.Element {
+export function ReviewHeader({ index, total, streak, yearsAgo = 0 }: ReviewHeaderProps): React.JSX.Element {
   const filled = Math.round(((index + 1) / total) * 100)
   return (
     <>
       <div className="momo-review-top">
-        <span className="momo-review-step">{copy.review.step({ index: index + 1, total })}</span>
+        <span className="momo-review-top-left">
+          <span className="momo-review-step">{copy.review.step({ index: index + 1, total })}</span>
+          {yearsAgo > 0 && <span className="momo-review-years">{copy.review.yearsAgo(yearsAgo)}</span>}
+        </span>
         {streak > 0 && (
           <span className="momo-review-streak">
             <Icon name="flame" size={14} />

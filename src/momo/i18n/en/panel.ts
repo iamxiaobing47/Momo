@@ -48,7 +48,7 @@ export const panel = {
     resizeAria: 'Drag to resize the sidebar',
   },
 
-  searchPlaceholder: 'Search notes',
+  searchPlaceholder: 'Search notes (space AND · -exclude · "phrase")',
 
   /** Density switch (segmented control) */
   density: {
@@ -77,6 +77,7 @@ export const panel = {
   select: {
     enter: 'Select',
     all: 'Select all',
+    invert: 'Invert',
     exit: 'Exit selection',
     cancelAria: 'Cancel selection',
     /** Bottom floating bar: `3 selected` */

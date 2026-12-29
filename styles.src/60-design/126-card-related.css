@@ -1,0 +1,36 @@
+/* ---- 卡片「相关」行（相似 Momo，ADR-005 第 3 项，2026-12-30）----
+   正文（与底部标签行）下方最多 3 枚相关笔记按钮。无相关时整块不渲染。
+   按钮是胶囊小字，颜色走令牌；host 的 button 规则 (0,1,1) 靠 `.momo-app` 前缀压过。 */
+.momo-app .momo-card-related {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: var(--momo-fs-1);
+  color: var(--momo-ink-3);
+}
+.momo-app .momo-card-related-label {
+  flex: none;
+  color: var(--momo-ink-4);
+}
+.momo-app .momo-related-item {
+  overflow: hidden;
+  max-width: 160px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--momo-r-pill);
+  background: var(--momo-surface);
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-1);
+  color: var(--momo-ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.momo-app .momo-related-item:hover {
+  background: var(--momo-accent-soft);
+  color: var(--momo-accent);
+}

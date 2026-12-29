@@ -5,7 +5,7 @@ import { entryMatchesTagKey } from '../../momo/tags'
 // 而为一个纯函数去扩 barrel 的公开面不值得——coverage.ts 也是这么引的。
 import { safeDay } from '../../momo/stats/window'
 import { recentReviewWindows } from '../../momo/stats/coverage'
-import { searchTextOf } from '../../momo/core'
+import { matchesSearchText, parseSearchQuery, searchQueryIsEmpty } from '../../momo/core'
 import { searchHaystackOf, safeDayOf, tagCountOf, trimLenOf, tsOf } from './caches'
 import { dayOfCached } from './dates'
 import type { StoreActions } from './slice'
@@ -78,13 +78,14 @@ export function matchEntries(m: MatchedInputs, list: readonly MomoEntry[]): Momo
     reviewSeen,
   } = m
   // 查询词与条目正文走**同一个**归一化（searchTextOf）：剥 Markdown 标记 + 去空白 +
-  // 小写。旧实现是 `search.trim().toLowerCase()` 对原文做字面子串匹配，凡是词中间
-  // 隔着 `**`、换行、行首 `> ` / `# ` 的就永远命中不了（见 searchText.ts 的文件头）。
-  const q = searchTextOf(search)
+  // 小写。搜索增强（2026-12-30）：查询按空格分词（AND），`"短语"` 保留整体，
+  // `-词` 排除；解析与匹配都在 searchText.ts 的 parseSearchQuery / matchesSearchText。
+  const query = parseSearchQuery(search)
+  const queryEmpty = searchQueryIsEmpty(query)
   // 归一化把查询词**吃空**了（`---`、`|`、`` ` ``、`- ` 这类纯标记）而输入框里明明有字：
-  // 退回「无命中」而不是「不过滤」。`q === ''` 在本函数里的含义是空查询 = 不过滤，
-  // 拿它兜这种输入会让用户看到整库全出、以为搜索坏了。纯空白查询（trim 后为空）照旧不过滤。
-  if (q === '' && search.trim() !== '') return []
+  // 退回「无命中」而不是「不过滤」。空查询在本函数里的含义是不过滤，拿它兜这种输入
+  // 会让用户看到整库全出、以为搜索坏了。纯空白查询（trim 后为空）照旧不过滤。
+  if (queryEmpty && search.trim() !== '') return []
   // 下钻维度（v0.7.0）是否要算时间戳 / 长度：都空就跳过，别为不需要的维度白付一趟
   const needTs = filterHours.length > 0 || filterWeekdays.length > 0
   // 回顾时间窗（v0.9.37）：单一真源在 coverage.ts 的 recentReviewWindows（Q5）——
@@ -122,7 +123,7 @@ export function matchEntries(m: MatchedInputs, list: readonly MomoEntry[]): Momo
     // 搜索：**只搜正文**（用户裁定 2026-11-01）——标签不参与。折叠串由
     // caches.ts 的 searchHaystackOf 按条目身份缓存：Markdown 归一化 + 剥行内 `#标签`，
     // 与卡片正文看得见的东西同口径。
-    if (q && !searchHaystackOf(e).includes(q)) return false
+    if (!queryEmpty && !matchesSearchText(searchHaystackOf(e), query)) return false
     // ---- v0.7.0 统计页下钻维度：与上面全部取交集 ----
     if (needTs) {
       // Q1：折叠 Date 按条目缓存——小时与星期从同一份取（§3.2 一次折算复用到底）

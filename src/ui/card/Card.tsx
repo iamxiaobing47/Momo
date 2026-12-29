@@ -9,6 +9,7 @@ import { MarkdownBody } from './MarkdownBody'
 import { CardTags } from './CardTags'
 import { CardMeta } from './CardMeta'
 import { CardShareDialog } from './CardShareDialog'
+import { CardRelated } from './CardRelated'
 import type { CardActionAnchor } from './actionAnchor'
 import { monthDayOf, firstLines, splitFirstLine, timeOf } from './title'
 
@@ -52,6 +53,8 @@ export interface CardProps {
   previewLines?: number
   /** 回顾档：标签 / 地点胶囊只作展示、不可点（其余版面与主页那张逐字同源） */
   filtersLocked?: boolean
+  /** 「相关」行的候选范围（当前可见列表；缺省回落到全库 entries） */
+  relatedPool?: readonly MomoEntry[]
 }
 
 export const Card = memo(function Card({
@@ -59,6 +62,7 @@ export const Card = memo(function Card({
   preview = false,
   previewLines = 0,
   filtersLocked = false,
+  relatedPool,
 }: CardProps) {
   // 多选态按**卡**选布尔量（v0.9.10）：zustand 对同值选择器直接 bail out，
   // 勾别的卡不会带这张重渲。（这里曾经经 CardScope Context 收四件套，context value
@@ -81,6 +85,7 @@ export const Card = memo(function Card({
   // 开 selector 是把三年前的性能回退再犯一遍。
   const {
     mode,
+    density,
     titleFromFirstLine,
     titleMaxChars,
     readOnly,
@@ -95,6 +100,7 @@ export const Card = memo(function Card({
   } = useUi(
     useShallow((s) => ({
       mode: s.mode,
+      density: s.density,
       titleFromFirstLine: s.titleFromFirstLine,
       titleMaxChars: s.titleMaxChars,
       readOnly: s.readOnly,
@@ -330,6 +336,10 @@ export const Card = memo(function Card({
         <div className="momo-card-foot">
           <CardTags tags={entry.tags} bottom selectMode={selectMode} locked={filtersLocked} />
         </div>
+      )}
+      {/* 卡片下方「相关」行（相似 Momo）：只在列表密度 / 普通卡片出现，无相关时整块不渲染 */}
+      {!preview && !selectMode && mode === 'list' && density === 'list' && !entry.readFailed && (
+        <CardRelated entry={entry} pool={relatedPool} caps={caps} />
       )}
       {contextMenu && (
         <CardContextMenu

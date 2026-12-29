@@ -1,3 +1,4 @@
+import { searchHighlightTerms } from '../../momo/core'
 import { mapOutsideCode, removeInlineTags } from '../../momo/tags'
 import type { MomoDomFactory } from '../store/types'
 
@@ -53,13 +54,28 @@ export function highlightMatches(root: HTMLElement, query: string, dom: MomoDomF
     parent.replaceChild(document.createTextNode(hit.textContent ?? ''), hit)
     parent.normalize()
   }
-  const q = query.trim().toLowerCase()
-  if (!q) return
+  // 搜索增强：高亮所有正词（排除词不高亮）；同一套解析器见 core/searchText.ts
+  const terms = searchHighlightTerms(query)
+  if (terms.length === 0) return
+
+  const findNext = (lower: string, from: number): { at: number; len: number } | null => {
+    let best: { at: number; len: number } | null = null
+    for (const term of terms) {
+      const at = lower.indexOf(term, from)
+      if (at < 0) continue
+      if (best === null || at < best.at || (at === best.at && term.length > best.len)) {
+        best = { at, len: term.length }
+      }
+    }
+    return best
+  }
 
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node: Node) {
       const text = node.nodeValue ?? ''
-      if (!text || !text.toLowerCase().includes(q)) return NodeFilter.FILTER_REJECT
+      if (!text) return NodeFilter.FILTER_REJECT
+      const lower = text.toLowerCase()
+      if (!terms.some((term) => lower.includes(term))) return NodeFilter.FILTER_REJECT
       const parent = (node as Text).parentElement
       if (!parent || parent.closest('code, pre, a, script, style')) return NodeFilter.FILTER_REJECT
       return NodeFilter.FILTER_ACCEPT
@@ -71,20 +87,21 @@ export function highlightMatches(root: HTMLElement, query: string, dom: MomoDomF
   for (const node of targets) {
     const text = node.nodeValue ?? ''
     const lower = text.toLowerCase()
+    let pos = 0
+    let m = findNext(lower, pos)
+    if (m === null) continue
     const frag = dom.fragment()
-    let i = 0
-    let at = lower.indexOf(q, i)
-    while (at >= 0) {
-      if (at > i) frag.appendChild(document.createTextNode(text.slice(i, at)))
+    while (m !== null) {
+      if (m.at > pos) frag.appendChild(document.createTextNode(text.slice(pos, m.at)))
       // BUG-235：建 <mark> 走注入的工厂（类名在创建时整体赋上，与旧的
       // `document.createElement('mark')` + `mark.className = 'momo-hit'` 逐字等价）
       const mark = dom.el('mark', 'momo-hit')
-      mark.textContent = text.slice(at, at + q.length)
+      mark.textContent = text.slice(m.at, m.at + m.len)
       frag.appendChild(mark)
-      i = at + q.length
-      at = lower.indexOf(q, i)
+      pos = m.at + m.len
+      m = findNext(lower, pos)
     }
-    if (i < text.length) frag.appendChild(document.createTextNode(text.slice(i)))
+    if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)))
     node.parentNode?.replaceChild(frag, node)
   }
 }

@@ -47,7 +47,7 @@ export const panel = {
     resizeAria: '拖拽调整侧栏宽度',
   },
 
-  searchPlaceholder: '搜索笔记',
+  searchPlaceholder: '搜索笔记（空格分词 · -排除 · "短语"）',
 
   /** 视图密度切换（分段控件） */
   density: {
@@ -78,6 +78,7 @@ export const panel = {
   select: {
     enter: '多选',
     all: '全选',
+    invert: '反选',
     exit: '退出多选',
     cancelAria: '取消多选',
     /** 底部浮条：`已选 3 项` */

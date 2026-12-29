@@ -186,6 +186,25 @@ export const statsPage = {
     coverage: '覆盖率',
   },
 
+
+  /** 年度回忆卡片（原 roadmap §8，已落地）：按年回看 + 可下钻 + 不写 vault */
+  yearRecap: {
+    title: '年度回忆',
+    /** `2026 年` */
+    year: (year: number): string => `${year} 年`,
+    prev: '上一年',
+    next: '下一年',
+    empty: '这一年还没有记录',
+    total: '这一年写了',
+    activeDays: '有记录的天数',
+    totalChars: '写下的字数',
+    longestStreak: '最长连续记录',
+    bestDay: '最高产的一天',
+    bestMonth: '最高产的月份',
+    topTags: '常用标签',
+    longestNote: '最长的一篇',
+  },
+
   /** 附件统计卡 */
   attachments: {
     total: '附件总数',

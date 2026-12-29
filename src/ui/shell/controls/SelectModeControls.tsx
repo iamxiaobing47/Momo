@@ -10,6 +10,7 @@ export interface SelectModeControlsProps {
   /** 当前可见条目数（0 时「全选」禁用） */
   visibleCount: number
   onSelectAll: () => void
+  onInvertSelection: () => void
   onExitSelectMode: () => void
 }
 
@@ -17,6 +18,7 @@ export interface SelectModeControlsProps {
 export function SelectModeControls({
   visibleCount,
   onSelectAll,
+  onInvertSelection,
   onExitSelectMode,
 }: SelectModeControlsProps): React.JSX.Element {
   return (
@@ -24,6 +26,9 @@ export function SelectModeControls({
       <Spacer />
       <TextButton disabled={visibleCount === 0} onClick={onSelectAll}>
         {copy.panel.select.all}
+      </TextButton>
+      <TextButton disabled={visibleCount === 0} onClick={onInvertSelection}>
+        {copy.panel.select.invert}
       </TextButton>
       <TextButton onClick={onExitSelectMode}>{copy.panel.select.exit}</TextButton>
     </>
