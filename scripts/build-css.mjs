@@ -1,4 +1,4 @@
-// styles.css 构建：styles.src 下的 .css 按路径序拼成产物（治理方案 §5 路线 A）。
+// styles.css 构建：styles.src 下的 .css 按路径序拼接并压缩成产物（治理方案 §5 路线 A）。
 //
 //   node scripts/build-css.mjs           构建并写盘 styles.css
 //   node scripts/build-css.mjs --check   只比对不写盘：产物与源不一致 → exit 1（提交前用）
@@ -37,6 +37,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import esbuild from 'esbuild'
 import { checkThemes } from './check-themes.mjs'
 import { checkContrast } from './check-contrast.mjs'
 import { projectRoot } from './project-root.mjs'
@@ -46,13 +47,37 @@ const srcDir = path.join(projectDir, 'styles.src')
 const outFile = path.join(projectDir, 'styles.css')
 
 /**
- * 拼接 styles.src/*.css → styles.css，跑三道架构门禁，返回产物内容。
+ * 产物压缩（2026-12-29）：styles.css 是**产物**，注释与排版只活在 styles.src/ 分片里；
+ * 压缩用 esbuild 的 CSS minifier（与 main.js 同一个 esbuild，不引第二个工具）。
+ *
+ * 门禁 1–5 全部跑在**拼接后的源文本**上（注释里的提及不算断点 / !important，
+ * 源里的色值 / 选择器才是判据）；压缩只作用于最终写盘 / 比对的那份字符串。
+ * esbuild 有告警就 fail-loud——那说明它没读懂某段 CSS，压缩结果不可信。
+ */
+function minifyCss(css) {
+  const result = esbuild.transformSync(css, { loader: 'css', minify: true })
+  if (result.warnings.length > 0) {
+    console.error('build-css: 压缩产生告警（esbuild 可能没读懂某段 CSS，先修源再压缩）')
+    result.warnings.forEach((w) => {
+      console.error(`  × ${w.text}${w.location ? ` @ L${w.location.line}` : ''}`)
+    })
+    process.exit(1)
+  }
+  if (result.code.trim() === '') {
+    console.error('build-css: 压缩结果为空')
+    process.exit(1)
+  }
+  return result.code
+}
+
+/**
+ * 拼接 styles.src/*.css → 门禁 → esbuild 压缩 → 写盘，返回产物内容。
  *
  * 门禁失败直接 console.error + process.exit：被 buildCss 调用方（esbuild 构建流程）
  * 拿到一份违反架构的 CSS 比拿不到更糟——它会一路部署进 vault。
  *
  * @param checkOnly true = 只比对不写盘（`--check` 用）
- * @returns 产物内容（拼接结果）
+ * @returns 产物内容（压缩后的 CSS）
  */
 export function buildCss(checkOnly = false) {
   if (!fs.existsSync(srcDir)) {
@@ -156,21 +181,28 @@ export function buildCss(checkOnly = false) {
   }
   a11y.lines.forEach((l) => console.log(`  ${l}`))
 
+  // 产物压缩：门禁全部跑在源文本上，写到盘 / 比对的是压缩结果
+  const artifact = minifyCss(out)
+
   if (checkOnly) {
     const current = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8').replace(/\r\n/g, '\n') : ''
-    if (current !== out) {
-      console.error('build-css: styles.css 与 styles.src/ 拼接结果不一致——跑 npm run build:css 重新生成并提交产物')
+    if (current !== artifact) {
+      console.error('build-css: styles.css 与 styles.src/ 拼接 + 压缩结果不一致——跑 npm run build:css 重新生成并提交产物')
       process.exit(1)
     }
-    console.log(`build-css: ${parts.length} 个分片拼接 == styles.css（无漂移）`)
-  } else if (fs.existsSync(outFile) && fs.readFileSync(outFile, 'utf8') === out) {
-    console.log(`build-css: styles.css 已是最新（${parts.length} 个分片）`)
+    console.log(
+      `build-css: ${parts.length} 个分片拼接 + 压缩 == styles.css（无漂移，${Buffer.byteLength(artifact, 'utf8')} B）`,
+    )
+  } else if (fs.existsSync(outFile) && fs.readFileSync(outFile, 'utf8') === artifact) {
+    console.log(`build-css: styles.css 已是最新（${parts.length} 个分片，${Buffer.byteLength(artifact, 'utf8')} B）`)
   } else {
-    fs.writeFileSync(outFile, out, 'utf8')
-    console.log(`build-css: 已写出 styles.css（${parts.length} 个分片，${Buffer.byteLength(out, "utf8")} B）`)
+    fs.writeFileSync(outFile, artifact, 'utf8')
+    console.log(
+      `build-css: 已写出 styles.css（${parts.length} 个分片，源 ${Buffer.byteLength(out, 'utf8')} B → 压缩 ${Buffer.byteLength(artifact, 'utf8')} B）`,
+    )
   }
 
-  return out
+  return artifact
 }
 
 // CLI 入口（`node scripts/build-css.mjs [--check]`）。被 import 时不执行，

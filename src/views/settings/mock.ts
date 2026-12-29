@@ -221,7 +221,7 @@ function paintActions(host: HTMLElement, ctx: SettingsCtx): void {
 }
 
 /** 一枚操作按钮的图标（span 而非 button：预览不接真动作，设置页里不留点了没反应的钮） */
-function actIcon(name: 'pencil' | 'copy' | 'share' | 'palette' | 'tag' | 'mappin' | 'trash', danger = false): HTMLElement {
+function actIcon(name: 'pencil' | 'copy' | 'share' | 'palette' | 'tag' | 'trash', danger = false): HTMLElement {
   const el = h('span', `momo-card-act${danger ? ' momo-card-act-danger' : ''}`)
   el.append(iconSvg(name, 14))
   return el

@@ -32,11 +32,9 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el
 }
 
-/** 24×24 视图框的线稿图标，形状取自 ui/icons 的 PATHS（同一语义 = 同一形状）。
- *  形状在创建时写死：要跟着偏好换形状，在 onPrefChange 订阅里整枚重建
- *  （BUG-74，settings.ts 页头 mark 的做法——thunk 只求值一次，救不了）。 */
-export function iconSvg(name: IconName, size = 16, strokeWidth = 1.6): SVGSVGElement {
-  const paths = PATHS[name]
+/** 24×24 视图框的线稿图标，形状由调用方给路径数组（`PATHS` 原形 / Lucide 覆写
+ *  都走这里；同一套 24 格 / 1.6 线 / round 端 / currentColor 的渲染口径）。 */
+export function pathsSvg(paths: readonly string[], size = 16, strokeWidth = 1.6): SVGSVGElement {
   const svg = createSvg('svg')
   svg.setAttribute('width', String(size))
   svg.setAttribute('height', String(size))
@@ -53,6 +51,14 @@ export function iconSvg(name: IconName, size = 16, strokeWidth = 1.6): SVGSVGEle
     svg.append(path)
   }
   return svg
+}
+
+/** 24×24 视图框的线稿图标，形状取自 ui/icons 的 PATHS（同一语义 = 同一形状）。
+ *  形状在创建时写死：要跟着偏好换形状，在 onPrefChange 订阅里整枚重建
+ *  （BUG-74，settings.ts 页头 mark 的做法——thunk 只求值一次，救不了）。
+ *  「图标」卡要按 `prefs.icons` 的覆写取形，用 `pathsSvg(iconPaths(name, icons))`。 */
+export function iconSvg(name: IconName, size = 16, strokeWidth = 1.6): SVGSVGElement {
+  return pathsSvg(PATHS[name], size, strokeWidth)
 }
 
 /**

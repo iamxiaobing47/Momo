@@ -203,6 +203,7 @@ export const settingsPage = {
       // 叫什么、上传多张点一下就切换」，而行名与行说明就在卡里摆着（左上角图标 /
       // 左上角名称两行各带说明，格子本身就是预览），判据同 panel / review / stats 的卡头。
       brand: { title: '头像与名称' },
+      icons: { title: '图标' },
       // v0.9.33：原来「排版与间距」「卡片行为」两张卡各 5 / 12 行，一整块预览要
       // 同时讲四件事、还吊在 800px 之外——按**卡片解剖面自上而下**拆成五张区域卡
       // （信息行 → 标题 → 尺寸 → 操作 → 预热）。一张卡 = 一块区域 = 一块预览，
@@ -275,6 +276,26 @@ export const settingsPage = {
      *  空状态提示、回顾 / 回收站 / 统计页的页头，以及命令面板里那几个命令名上。 */
     brandNameDesc: (d: { max: number; fallback: string }): string =>
       `左上角图标旁边显示的名字，最多 ${d.max} 字，留空恢复默认「${d.fallback}」。空状态、回顾 / 统计页页头和命令名也都会跟着变。`,
+    /** 图标卡（2026-12-29 P3）：语义图标 → Lucide 覆写表（prefs.icons）的界面。
+     *  品牌词走 brand 入参（lint:copy 禁字典里写死 DEFAULT_BRAND_NAME）。 */
+    iconCard: {
+      desc: (brand: string): string =>
+        `每个语义图标都可以换成 Lucide 库里的任意一枚；不换 = ${brand} 原形。改一枚，界面上所有用到它的地方一起换。`,
+      summary: (d: { count: number; total: number }): string => `已自定义 ${d.count} / ${d.total}`,
+      resetAll: '全部恢复原形',
+      original: (brand: string): string => `${brand} 原形`,
+      change: '更换',
+      changeFor: (name: string): string => `更换「${name}」`,
+      picker: {
+        title: (name: string): string => `选择图标 · ${name}`,
+        count: (d: { total: number; version: string }): string => `${d.total} 枚 · Lucide ${d.version}`,
+        searchPlaceholder: '搜索图标名（支持中文）…',
+        searchLabel: '搜索图标',
+        empty: (q: string): string => `没有找到与「${q}」匹配的图标`,
+        restore: '恢复默认',
+        loadMore: '加载更多',
+      },
+    },
     tagPosition: {
       name: '标签位置',
       // 2026-10-11 用户要求「去掉这段文字」：行说明整句移除——行名「标签位置」+

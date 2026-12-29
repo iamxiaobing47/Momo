@@ -30,9 +30,7 @@ export type IconName =
   | 'trash'
   | 'search'
   | 'rows'
-  | 'grid'
   | 'focus'
-  | 'more'
   | 'plus'
   | 'tag'
   | 'tag-off'
@@ -40,7 +38,6 @@ export type IconName =
   | 'close'
   | 'arrow-down'
   | 'arrow-up'
-  | 'chevron-up'
   | 'chevron-down'
   | 'chevron-left'
   | 'chevron-right'
@@ -51,12 +48,8 @@ export type IconName =
   | 'share'
   | 'pencil'
   | 'flame'
-  | 'info'
   | 'minus'
   | 'reset'
-  | 'mappin'
-  | 'mappin-off'
-  | 'globe'
   | 'palette'
 
 /** 24×24 视图框内的路径（与设计稿逐字一致）。
@@ -119,7 +112,6 @@ export const PATHS: Record<IconName, string[]> = {
   trash: ['M3.5 6.5h17', 'M9 6.5V4.5h6v2', 'M6 6.5l1 13.2A1.8 1.8 0 0 0 8.8 21.5h6.4A1.8 1.8 0 0 0 17 19.7l1-13.2'],
   search: ['M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15Z', 'M21 21l-4.6-4.6'],
   rows: ['M9 6.5h12', 'M9 12h12', 'M9 17.5h12', 'M4 6.5h.01', 'M4 12h.01', 'M4 17.5h.01'],
-  grid: ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h6v6h-6z'],
   // 焦点滚动：四角取景框 + 中心点（一张占焦点，其余退后）
   focus: [
     'M4 9V6.5A1.5 1.5 0 0 1 5.5 5H9',
@@ -128,7 +120,6 @@ export const PATHS: Record<IconName, string[]> = {
     'M9 19H5.5A1.5 1.5 0 0 1 4 17.5V15',
     'M12 12h.01',
   ],
-  more: ['M5.5 12h.01', 'M12 12h.01', 'M18.5 12h.01'],
   plus: ['M12 5.5v13', 'M5.5 12h13'],
   tag: ['M20.3 13.2 13 20.5a1.6 1.6 0 0 1-2.3 0L3.6 13.4a1.6 1.6 0 0 1-.5-1.2V5a1.6 1.6 0 0 1 1.6-1.6h7.2a1.6 1.6 0 0 1 1.1.5l7.3 7.1a1.6 1.6 0 0 1 0 2.2Z', 'M7.6 8h.01'],
   // 去标签：同一枚 tag 加一道斜杠。窄面板下批量条只留图标，两颗标签按钮必须形状可分
@@ -149,7 +140,6 @@ export const PATHS: Record<IconName, string[]> = {
   // 竖着多占两格（3→21）来补回被横线分走的视觉重量。
   'arrow-down': ['M12 4v16', 'M7.5 15.5 12 20l4.5-4.5'],
   'arrow-up': ['M12 20V4', 'M7.5 8.5 12 4l4.5 4.5'],
-  'chevron-up': ['M6 15l6-6 6 6'],
   'chevron-down': ['M6 9l6 6 6-6'],
   'chevron-left': ['M15 5l-7 7 7 7'],
   'chevron-right': ['M9 5l7 7-7 7'],
@@ -177,38 +167,11 @@ export const PATHS: Record<IconName, string[]> = {
   pencil: ['M16.8 4.2a1.9 1.9 0 0 1 2.7 0l.3.3a1.9 1.9 0 0 1 0 2.7L8.5 18.5 4.5 19.5l1-4L16.8 4.2Z', 'M14.8 6.2l3 3'],
   // 连续记录的火苗
   flame: ['M12 21.5c4 0 6.5-2.6 6.5-6.1 0-4.4-4.3-5.5-4.3-9.9C11 7.5 10 9.5 10 11.5c-1-.6-1.6-1.7-1.8-3-1.6 1.6-2.2 3.8-2.2 6.2 0 3.9 2.5 6.8 6 6.8Z'],
-  info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 7.2V12l3.4 2'],
   // 步进器的减号（设置页「每批条数」用）
   minus: ['M6 12h12'],
   // 恢复默认（设置页页头那颗次要按钮用）：逆时针回退的箭头 + 左上角的箭头尾巴。
   // 与面板里「撤销」不是一回事，所以不复用 shuffle——那枚是交叉的双箭头。
   reset: ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5'],
-  // 地点（F1 一期新增）：地图钉 = 外轮廓（顶点 12,20.5，底圆圆心 12,10.6 / r 6）
-  // + 同心内孔（r 2.6，壁厚 3.4）。两条 path 都是闭合单线（与 tag / pin 同写法）。
-  // 几何口径（F6 规格 §mappin）：总高 15.9 / 宽 12，横向不超过 col 12；16px 下孔
-  // 仍可辨，不会糊成一个水滴。激活态靠 CSS 换色，不靠第二枚图标。
-  mappin: [
-    'M12 20.5c3.9-3.9 6-7 6-9.9a6 6 0 1 0-12 0c0 2.9 2.1 6 6 9.9Z',
-    'M14.6 10.6a2.6 2.6 0 1 0-5.2 0 2.6 2.6 0 0 0 5.2 0Z',
-  ],
-  // 移除地点：同一枚 mappin 加一道斜杠（与 tag-off 同一本构造册）。批量条上
-  // 「添加地点 / 移除地点」两颗并排，窄面板只留图标，必须形状可分。
-  'mappin-off': [
-    'M12 20.5c3.9-3.9 6-7 6-9.9a6 6 0 1 0-12 0c0 2.9 2.1 6 6 9.9Z',
-    'M14.6 10.6a2.6 2.6 0 1 0-5.2 0 2.6 2.6 0 0 0 5.2 0Z',
-    'M4 4.5 19.5 20',
-  ],
-  // 星球（F7 星球视图的顶栏入口，视图分段里那颗）：经线圈 + 赤道 +
-  // 一条子午线椭圆。三条线把「这是地球」在小尺寸下说清楚——少赤道是 UILabel
-  // 式的定位符，少子午线只剩一个圆（那是 search 的形状）。
-  // 墨迹外接框 18×18（x/y 都 3..21），与同排 sort-desc / sort-asc（19×18）、
-  // rows（17×11）同一量级；16px 渲染下不会小一号（顶栏一族的口径见 sort-desc 注释）。
-  // 激活态（星球开着）靠 CSS 换色，不靠第二枚图标。
-  globe: [
-    'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z',
-    'M3 12h18',
-    'M12 3c3.3 2.4 4.9 5.4 4.9 9s-1.6 6.6-4.9 9c-3.3-2.4-4.9-5.4-4.9-9s1.6-6.6 4.9-9Z',
-  ],
   // 卡片标记色（2026-12-07）：调色盘 = 外轮廓右上角留一个缺口（拇指孔），
   // 盘里三枚小圆点代表可选的颜色。24×24 标准框、无 fill——与其他描边图标同一条
   // 渲染路径（Lucide 那枚 palette 是实心元素，已被生成器跳过，这枚是手绘等价形）。
@@ -233,11 +196,10 @@ export const PATHS: Record<IconName, string[]> = {
  */
 export const ICON_NAMES = [
   'leaf', 'stack', 'shuffle', 'chart', 'sort-desc', 'sort-asc', 'filter', 'venn', 'select',
-  'upload', 'trash', 'search', 'rows', 'grid', 'focus',
-  'more', 'plus', 'tag', 'tag-off', 'pin', 'close', 'arrow-down',
-  'arrow-up', 'chevron-up', 'chevron-down', 'chevron-left', 'chevron-right',
-  'check', 'clock', 'calendar', 'copy', 'share', 'pencil', 'flame', 'info', 'minus',
-  'reset', 'mappin', 'mappin-off', 'globe', 'palette',
+  'upload', 'trash', 'search', 'rows', 'focus', 'plus', 'tag', 'tag-off', 'pin', 'close',
+  'arrow-down', 'arrow-up', 'chevron-down', 'chevron-left', 'chevron-right',
+  'check', 'clock', 'calendar', 'copy', 'share', 'pencil', 'flame', 'minus',
+  'reset', 'palette',
 ] as const satisfies readonly IconName[]
 
 /** 编译期守卫：IconName 加了成员却忘了进 ICON_NAMES → 这一行编译失败。

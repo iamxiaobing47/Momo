@@ -33,6 +33,7 @@ import { arrowNav, iconSvg, h } from './dom'
 import type { SettingsCtx } from './context'
 import { PREFS_DEFAULTS } from './sections'
 import { createFontPackState, type FontPackState } from './fontPackState'
+import { buildIconConfigCard } from './IconCard'
 
 // ② 界面外观：语言 / 配色 / 字体 / 左上角图标与名称。
 // 2026-12-07 按用户要求把「卡片」拆成独立 tab（`momo-set-card`，见 CardTab.ts）：
@@ -753,4 +754,10 @@ export function buildLookTab(ctx: SettingsCtx): void {
   // mock.brand 与 CSS .momo-set-mock-{brand,mark,mark-img,name}——它讲的两行指的就
   // 是侧栏左上角那一角本身，时时刻刻在用户眼前，再画一枚只是同一件事的第二份表述
   // （与面板 / 回顾 / 统计页三块同一条判据）。两行偏好一行未动，照旧落盘。
+
+  // ======================= ⑤ 图标（2026-12-29 P3）=======================
+  // 每个语义图标可换成 Lucide 库里的任意一枚（prefs.icons 稀疏覆写表）。
+  // 卡片本体 + 选择器浮层在 IconCard.ts；这里只负责把它挂进「界面外观」页
+  // （排在「头像与名称」之后：品牌位与其余语义图标同属图形一族）。
+  buildIconConfigCard(ctx)
 }

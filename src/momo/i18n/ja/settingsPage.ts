@@ -171,6 +171,7 @@ export const settingsPage = {
       // アイコン / 左上の名前）、タイル自体がプレビューです（パネル / ふりかえりと
       // アクティビティ / 統計ページのカード頭と同じ裁定）。
       brand: { title: 'アバターと名前' },
+      icons: { title: 'アイコン' },
       // v0.9.33：以前の「組版と余白」（5行）と「カードの挙動」（12行）を、
       // カードの解剖面に沿って上から下へ5枚の領域カードに分割（情報行 → タイトル
       // → 寸法 → 操作 → 先読み）。1枚＝1領域＝1プレビュー、行の並びはプレビュー内の
@@ -236,6 +237,25 @@ export const settingsPage = {
     brandName: { name: '左上の名前' },
     brandNameDesc: (d: { max: number; fallback: string }): string =>
       `左上アイコンの横に表示される名前。最大${d.max}文字、空欄でデフォルトの「${d.fallback}」に戻ります。空状態の表示、ふりかえり / 統計ページの見出し、コマンド名もこれに従います。`,
+    /** アイコンカード（2026-12-29 P3）：セマンティックアイコン → Lucide 上書き表。 */
+    iconCard: {
+      desc: (brand: string): string =>
+        `各セマンティックアイコンは Lucide ライブラリの任意のアイコンに変更できます。変更しない場合は ${brand} のオリジナル形状のままです。1 枚変えると、そのアイコンを使うすべての場所が一緒に変わります。`,
+      summary: (d: { count: number; total: number }): string => `カスタム済み ${d.count} / ${d.total}`,
+      resetAll: 'すべてオリジナルに戻す',
+      original: (brand: string): string => `${brand} オリジナル`,
+      change: '変更',
+      changeFor: (name: string): string => `「${name}」を変更`,
+      picker: {
+        title: (name: string): string => `アイコンを選択 · ${name}`,
+        count: (d: { total: number; version: string }): string => `${d.total} 枚 · Lucide ${d.version}`,
+        searchPlaceholder: 'アイコン名を検索…',
+        searchLabel: 'アイコンを検索',
+        empty: (q: string): string => `「${q}」に一致するアイコンはありません`,
+        restore: '既定に戻す',
+        loadMore: 'さらに読み込む',
+      },
+    },
     tagPosition: {
       name: 'タグの位置',
       // 2026-10-11 ユーザー要望「これを消して」：行の説明文を丸ごと削除——行名と

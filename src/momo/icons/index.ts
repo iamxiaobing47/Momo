@@ -3,3 +3,4 @@
 export type { IconName, ConfigurableIconName, IconOverrides } from './icons'
 export { PATHS, ICON_NAMES, LUCIDE_ID_SET, CONFIGURABLE_ICON_NAMES, iconPaths } from './icons'
 export { LUCIDE_PATHS, LUCIDE_IDS, LUCIDE_SKIPPED, LUCIDE_VERSION } from './lucideIcons'
+export { ICON_GROUPS, ICON_GROUP_IDS, type IconGroupId } from './iconGroups'

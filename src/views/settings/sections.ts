@@ -121,6 +121,9 @@ export const PREFS_DEFAULTS = {
   // （同 pinnedNotes 的口径：用户数据不进 PREFS_DEFAULTS）。删文件
   // 只能走格子角上的 ×。
   brandIconImage: '',
+  // 语义图标覆写表（2026-12-29 图标卡）：恢复默认 = 整表清空（全部回 Momo 原形）。
+  // 稀疏表——清空 = 每枚都回原形，不涉及任何用户文件（与 brandIconImages 不同类）。
+  icons: {},
 } satisfies Partial<MomoData['prefs']>
 
 /** 统计卡区块的名字与说明在字典 `copy.settingsPage.stats.section`（Record 全键覆盖，漏一个编译不过）。

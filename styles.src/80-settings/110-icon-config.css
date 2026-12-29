@@ -1,0 +1,320 @@
+/* ---- 「图标」卡（2026-12-29 P3）：汇总行 + 分组 + 行 + 选择器浮层 ----
+   设计稿：docs/design/mockups/settings-icon-card-v1.html（卡片 r8 / 行 padding 13×16 /
+   名称 13·500 / 说明 12 / 补充 11 · ink-3；格子 36×36 r6、glyph 18；浮层 328 宽、
+   搜索框 34 高 surface 底）。令牌全部走 --momo-*，不新造色值 / 字号。
+
+   选择器浮层是 Obsidian Modal（挂 body 下、不在 .momo-settings 里），所以那一组
+   规则的前缀是 `.momo-icon-picker`（挂在 modalEl 上，与 .momo-confirm 同一个宿主），
+   不复用 `.momo-settings` 前缀。 */
+
+/* ---- 汇总行：改了几枚（左）+ 说明（中）+ 全部恢复原形（右）---- */
+.momo-settings .momo-set-icon-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 16px;
+  background: var(--momo-surface-2);
+}
+.momo-settings .momo-set-icon-summary-name {
+  flex: none;
+  font-size: var(--momo-fs-3);
+  font-weight: 500;
+  color: var(--momo-ink);
+}
+.momo-settings .momo-set-icon-summary-desc {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--momo-fs-2);
+  line-height: 17px;
+  color: var(--momo-ink-2);
+}
+.momo-settings .momo-set-icon-reset-all {
+  flex: none;
+}
+
+/* ---- 分组标题：组名 + 枚数（11px / ink-3；枚数更弱一档 ink-4）---- */
+.momo-settings .momo-set-icon-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 6px;
+  font-size: var(--momo-fs-1);
+  letter-spacing: 0.06em;
+}
+.momo-settings .momo-set-icon-group-name {
+  font-weight: 500;
+  color: var(--momo-ink-3);
+}
+.momo-settings .momo-set-icon-group-n {
+  color: var(--momo-ink-4);
+  font-weight: 400;
+}
+
+/* ---- 一行：当前形状（20）+ 名称 / 用途（中间可伸缩）+ 当前来源 / 更换（右）---- */
+.momo-settings .momo-set-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 16px;
+}
+.momo-settings .momo-set-icon-row:hover {
+  background: var(--momo-surface-2);
+}
+.momo-settings .momo-set-icon-row-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--momo-ink-2);
+}
+.momo-settings .momo-set-icon-row-glyph svg {
+  width: 20px;
+  height: 20px;
+}
+.momo-settings .momo-set-icon-row-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.momo-settings .momo-set-icon-row-name {
+  font-size: var(--momo-fs-3);
+  font-weight: 500;
+  color: var(--momo-ink);
+}
+.momo-settings .momo-set-icon-row-desc {
+  overflow: hidden;
+  font-size: var(--momo-fs-2);
+  line-height: 16px;
+  color: var(--momo-ink-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.momo-settings .momo-set-icon-row-ctrl {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 200px;
+}
+.momo-settings .momo-set-icon-row-cur {
+  overflow: hidden;
+  max-width: 150px;
+  font-size: var(--momo-fs-2);
+  color: var(--momo-ink-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* 覆写后的来源是 Lucide id（英文串）：等宽字与旁边的中文「原形」一眼可分 */
+.momo-settings .momo-set-icon-row-cur.is-id {
+  font-family: var(--font-monospace, monospace);
+  color: var(--momo-ink-2);
+}
+.momo-settings .momo-set-icon-change {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--momo-set-r);
+  background: transparent;
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-2);
+  color: var(--momo-ink-2);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.momo-settings .momo-set-icon-change:hover {
+  background: var(--momo-surface);
+  color: var(--momo-ink);
+}
+
+/* ---- 选择器浮层（Obsidian Modal，复用 .momo-confirm 的骨架与令牌宿主）----
+   浮层宽 328 由 `.modal.momo-confirm` 给；这里只管内容区：头 38 + 搜索 34 +
+   7×5 网格（超出滚动 / 加载更多）+ 底栏 44。 */
+.momo-icon-picker .modal-content {
+  padding: 0;
+}
+.momo-icon-picker .momo-ip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 38px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--momo-line-soft);
+}
+.momo-icon-picker .momo-ip-title {
+  overflow: hidden;
+  font-size: var(--momo-fs-3);
+  font-weight: 600;
+  color: var(--momo-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.momo-icon-picker .momo-ip-count {
+  flex: none;
+  font-size: var(--momo-fs-1);
+  color: var(--momo-ink-3);
+}
+.momo-icon-picker .momo-ip-search {
+  padding: 10px 12px 6px;
+}
+.momo-icon-picker .momo-ip-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--momo-line);
+  border-radius: var(--momo-r-4);
+  background: var(--momo-surface);
+  color: var(--momo-ink-3);
+}
+.momo-icon-picker .momo-ip-search-box:focus-within {
+  border-color: var(--momo-accent);
+}
+.momo-icon-picker .momo-ip-search-box svg {
+  flex: none;
+}
+.momo-icon-picker .momo-ip-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-3);
+  color: var(--momo-ink);
+  outline: none;
+}
+.momo-icon-picker .momo-ip-kbd {
+  flex: none;
+  font-family: var(--font-monospace, monospace);
+  font-size: var(--momo-fs-1);
+  color: var(--momo-ink-4);
+}
+.momo-icon-picker .momo-ip-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 36px);
+  gap: 6px;
+  align-content: start;
+  max-height: 204px;
+  overflow-y: auto;
+  padding: 6px 12px 10px;
+}
+.momo-icon-picker .momo-ip-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--momo-r-3);
+  background: var(--momo-card);
+  box-shadow: inset 0 0 0 1px var(--momo-line);
+  color: var(--momo-ink-3);
+  cursor: pointer;
+  transition: background 120ms ease, box-shadow 120ms ease, color 120ms ease;
+}
+.momo-icon-picker .momo-ip-tile:hover {
+  box-shadow: inset 0 0 0 1px var(--momo-ink-6);
+  color: var(--momo-ink);
+}
+.momo-icon-picker .momo-ip-tile.is-on {
+  background: var(--momo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--momo-accent);
+  color: var(--momo-accent);
+}
+.momo-icon-picker .momo-ip-tile:focus-visible,
+.momo-icon-picker .momo-ip-more:focus-visible,
+.momo-icon-picker .momo-ip-restore:focus-visible {
+  outline: 2px solid var(--momo-accent);
+  outline-offset: 2px;
+}
+.momo-icon-picker .momo-ip-tile svg {
+  width: 18px;
+  height: 18px;
+}
+.momo-icon-picker .momo-ip-empty {
+  padding: 10px 12px 16px;
+  font-size: var(--momo-fs-2);
+  color: var(--momo-ink-3);
+  text-align: center;
+}
+.momo-icon-picker .momo-ip-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  margin: 0 12px 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--momo-r-3);
+  background: transparent;
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-2);
+  color: var(--momo-ink-3);
+  cursor: pointer;
+}
+.momo-icon-picker .momo-ip-more:hover {
+  background: var(--momo-surface);
+  color: var(--momo-ink);
+}
+/* hidden 属性必须压过上面两条 display:inline-flex / 块级占位（否则空态与
+   「加载更多」藏不住）——两条选择器带 [hidden]，特异性 (0,3,0) 足够。 */
+.momo-icon-picker .momo-ip-empty[hidden],
+.momo-icon-picker .momo-ip-more[hidden] {
+  display: none;
+}
+.momo-icon-picker .momo-ip-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--momo-line-soft);
+}
+.momo-icon-picker .momo-ip-restore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--momo-r-3);
+  background: transparent;
+  font-family: var(--momo-sans);
+  font-size: var(--momo-fs-2);
+  color: var(--momo-ink-2);
+  cursor: pointer;
+}
+.momo-icon-picker .momo-ip-restore:hover:where(:not(:disabled)) {
+  background: var(--momo-surface);
+  color: var(--momo-ink);
+}
+.momo-icon-picker .momo-ip-restore:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.momo-icon-picker .momo-ip-spacer {
+  flex: 1 1 auto;
+}
+.momo-icon-picker .momo-ip-cur-id {
+  font-family: var(--font-monospace, monospace);
+  font-size: var(--momo-fs-2);
+  color: var(--momo-ink-2);
+}
+.momo-icon-picker .momo-ip-cur-zh {
+  font-size: var(--momo-fs-2);
+  color: var(--momo-ink-2);
+}

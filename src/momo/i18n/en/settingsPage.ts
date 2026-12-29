@@ -185,6 +185,7 @@ export const settingsPage = {
       // the card (corner icon / corner name, and the tiles themselves are the preview).
       // Same ruling as the panel / review / stats headers.
       brand: { title: 'Avatar & name' },
+      icons: { title: 'Icons' },
       // v0.9.33: "Typography & spacing" (5 rows) and "Card behavior" (12 rows) were
       // split into five region cards, ordered top-to-bottom down the card's anatomy
       // (info row → title → size → actions → prewarm). One card = one region = one
@@ -251,6 +252,25 @@ export const settingsPage = {
     brandName: { name: 'Corner name' },
     brandNameDesc: (d: { max: number; fallback: string }): string =>
       `The name next to the corner icon, at most ${d.max} characters; leave empty to restore “${d.fallback}”. The empty-state hint, the review and stats page headers and the command names follow it too.`,
+    /** Icon card (2026-12-29 P3): semantic icon → Lucide override table (prefs.icons). */
+    iconCard: {
+      desc: (brand: string): string =>
+        `Every semantic icon can be swapped for any icon from the Lucide library; leave it alone to keep the ${brand} original. Change one and every place that uses it changes too.`,
+      summary: (d: { count: number; total: number }): string => `${d.count} of ${d.total} customized`,
+      resetAll: 'Restore all originals',
+      original: (brand: string): string => `${brand} original`,
+      change: 'Change',
+      changeFor: (name: string): string => `Change “${name}”`,
+      picker: {
+        title: (name: string): string => `Choose icon · ${name}`,
+        count: (d: { total: number; version: string }): string => `${d.total} icons · Lucide ${d.version}`,
+        searchPlaceholder: 'Search icon names…',
+        searchLabel: 'Search icons',
+        empty: (q: string): string => `No icons match “${q}”`,
+        restore: 'Restore default',
+        loadMore: 'Load more',
+      },
+    },
     tagPosition: {
       name: 'Tag position',
       // 2026-10-11 per user request ("remove this text"): the whole row description is

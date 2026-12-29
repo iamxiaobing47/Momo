@@ -100,12 +100,16 @@ export function parseCss(text) {
     if (ch === '}') {
       const top = ctxStack.pop()
       const record = openRecords.pop()
+      if (top && !top.isAt && record) {
+        // 样式规则的最后一条声明后面可以没有 `;`（压缩产物就是这么写的）——
+        // 收尾前把 pending 也按声明收掉，否则 parseCss 会静默漏掉每条规则的最后一条声明
+        // （lint-css 的弱墨阶 / hex 泄漏、css-cascade 的胜负比对都靠它）。
+        const decl = splitDecl(pending)
+        if (decl) record.decls.push(decl)
+      }
       if (record) {
         record.bodyEnd = i
         record.end = i + 1
-      }
-      if (top && !top.isAt) {
-        // 样式规则的声明已在 ; 处收齐
       }
       pending = ''
       pendingStart = -1

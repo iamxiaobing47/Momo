@@ -6,6 +6,7 @@
  */
 import type { BrandIcon, CardColor, ColorScheme, FontPackId, FontRole, StatsGroupKey, TagMatchMode, TagSortKey } from '../../types'
 import type { TagAttachmentFilter, TagTimeFilter } from '../../tags'
+import type { ConfigurableIconName, IconGroupId } from '../../icons'
 import { CHAR_BIN_UPPER } from '../../stats/constants'
 
 /**
@@ -98,6 +99,55 @@ export const meta = {
     'noto-serif': 'Noto Serif SC',
     'jetbrains-mono': 'JetBrains Mono',
   } satisfies Record<FontPackId, string>,
+
+  /** アイコンカードのグループ名（2026-12-29 P3；グループ表は momo/icons/iconGroups.ts） */
+  iconGroup: {
+    topbar: 'ビューとトップバー',
+    sidebar: 'サイドバー',
+    card: 'カード操作',
+    meta: '日付・件数・状態',
+    direction: '方向とページ送り',
+  } satisfies Record<IconGroupId, string>,
+
+  /** 設定できる各セマンティックアイコンの行名と用途（アイコンカードの行内容） */
+  iconName: {
+    rows: ['リスト', '「リスト」ビューのボタン'],
+    focus: ['フォーカス', '「フォーカス」ビューのボタン'],
+    filter: ['絞り込み', 'フィルター保存とサイドバーのタグ絞り込み'],
+    search: ['検索', '検索ボックスの先頭アイコン'],
+    select: ['複数選択', 'トップバーの複数選択スイッチ'],
+    'sort-desc': ['並べ替え · 新しい順', '並べ替えボタンの向き矢印'],
+    'sort-asc': ['並べ替え · 古い順', '並べ替えボタンの向き矢印'],
+    venn: ['タグの組み合わせ', '選択タグの和集合 / 積集合の切り替え'],
+    stack: ['すべてのノート', 'サイドバー「すべてのノート」行'],
+    shuffle: ['ランダム振り返り', 'サイドバー「振り返り」行'],
+    chart: ['統計', 'サイドバー「統計」行'],
+    trash: ['ゴミ箱', 'サイドバー「ゴミ箱」行'],
+    plus: ['新規', '新規 / 追加（メニューとステッパーの +1）'],
+    tag: ['タグを追加', 'タグ追加の入口'],
+    'tag-off': ['タグを削除', '一括タグ削除'],
+    pin: ['ピン留め', 'ピン留め / 解除'],
+    copy: ['本文をコピー', 'カード操作行のコピーボタン'],
+    pencil: ['編集', 'Obsidian で開いて編集'],
+    palette: ['マーク色', 'カードのマーク色メニューの入口'],
+    share: ['共有', 'カードを画像として共有'],
+    reset: ['既定に戻す', '設定ページの既定に戻すボタン'],
+    close: ['閉じる', 'ポップアップと入力欄を閉じる / 消す'],
+    upload: ['画像をアップロード', '左上アイコンのアップロード枠'],
+    clock: ['時刻', 'カードの時刻と更新順の並べ替え'],
+    calendar: ['日付', 'カードの日付、作成順の並べ替え、日付絞り込み'],
+    check: ['完了', 'コピー成功と選択のフィードバック'],
+    flame: ['連続記録', '振り返りページの連続記録マーク'],
+    minus: ['減らす', 'ステッパーを 1 段減らす'],
+    'arrow-down': ['下', '並べ替え方向メニューの降順項目'],
+    'arrow-up': ['上', '並べ替え方向メニューの昇順項目'],
+    'chevron-down': ['展開', 'ドロップダウン / 展開と折りたたみ'],
+    'chevron-left': ['前へ', '振り返りの前のカード'],
+    'chevron-right': ['次へ', '振り返りの次のカード'],
+  } satisfies Record<ConfigurableIconName, readonly [name: string, desc: string]>,
+
+  /** Lucide アイコンの検索別名（ja は空 — id がそのまま英語） */
+  iconAlias: (_id: string): readonly string[] => [],
 
   /** 文字数分布の5段（添字は stats.ts の charBins と対応）；数字は上の charBin から派生 */
   charBin,

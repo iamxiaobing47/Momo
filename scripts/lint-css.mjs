@@ -66,10 +66,18 @@ const NONTEXT_INK = [
 ]
 const isNontextInk = (sel) => NONTEXT_INK.some((w) => sel.includes(w))
 
+// 已知合法的裸色（压缩产物形态）：Obsidian Modal 遮罩的固定深色——源里写的是
+// rgba(18, 17, 16, 0.32)（BUG-227，五套方案同值、不属于任何主题令牌面），esbuild
+// 压缩把它写成 8 位 hex #12111052。旧守卫只查 hex，看不见源里的 rgba；压缩后
+// 换了个写法就冒出来了。只放这一条，别把它当新的豁免口子。
+const RAW_COLOR_OK = ['.modal-container.momo-confirm-container .modal-bg']
+
 for (const r of style) {
   if (mayWriteColor(r)) continue
-  const hex = r.decls.flatMap((d) => hexLiterals(d.value))
-  if (hex.length) problems.leaks.push({ sel: r.selector, hex, line: lineOf(text, r.start) })
+  if (!RAW_COLOR_OK.includes(r.selector)) {
+    const hex = r.decls.flatMap((d) => hexLiterals(d.value))
+    if (hex.length) problems.leaks.push({ sel: r.selector, hex, line: lineOf(text, r.start) })
+  }
   // BUG-17：ink-5 / ink-6 当文字色，四套方案全部低于 4.5:1。2026-09-30 已把
   // styles.src 里的存量清干净（改 ink-4），这条拦的是回归。
   if (isNontextInk(r.selector)) continue

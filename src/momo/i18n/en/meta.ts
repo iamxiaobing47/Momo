@@ -5,6 +5,7 @@
  */
 import type { BrandIcon, CardColor, ColorScheme, FontPackId, FontRole, StatsGroupKey, TagMatchMode, TagSortKey } from '../../types'
 import type { TagAttachmentFilter, TagTimeFilter } from '../../tags'
+import type { ConfigurableIconName, IconGroupId } from '../../icons'
 import { CHAR_BIN_UPPER } from '../../stats/constants'
 
 /**
@@ -98,6 +99,57 @@ export const meta = {
     'noto-serif': 'Noto Serif SC',
     'jetbrains-mono': 'JetBrains Mono',
   } satisfies Record<FontPackId, string>,
+
+  /** Icon card groups (2026-12-29 P3; group table in momo/icons/iconGroups.ts, order = display order) */
+  iconGroup: {
+    topbar: 'Views & top bar',
+    sidebar: 'Sidebar',
+    card: 'Card actions',
+    meta: 'Date · count · status',
+    direction: 'Direction & paging',
+  } satisfies Record<IconGroupId, string>,
+
+  /** Row name + usage hint for each configurable semantic icon (icon card; keyed by
+   *  ConfigurableIconName, a missing key fails to compile). Short names; hints say where
+   *  the icon appears — people find icons by location, not by guessing shapes. */
+  iconName: {
+    rows: ['List', 'List view button'],
+    focus: ['Focus', 'Focus view button'],
+    filter: ['Filter', 'Save filter and sidebar tag filter'],
+    search: ['Search', 'Search box prefix icon'],
+    select: ['Select', 'Top bar multi-select toggle'],
+    'sort-desc': ['Sort · newest first', 'Direction arrow on the sort button'],
+    'sort-asc': ['Sort · oldest first', 'Direction arrow on the sort button'],
+    venn: ['Tag match', 'Union / intersection switch for selected tags'],
+    stack: ['All notes', 'Sidebar "All notes" row'],
+    shuffle: ['Review', 'Sidebar "Review" row'],
+    chart: ['Stats', 'Sidebar "Stats" row'],
+    trash: ['Trash', 'Sidebar "Trash" row'],
+    plus: ['New', 'New / add (menus and stepper +1)'],
+    tag: ['Add tag', 'Add-tag entry'],
+    'tag-off': ['Remove tag', 'Batch remove tag'],
+    pin: ['Pin', 'Pin / unpin'],
+    copy: ['Copy text', 'Copy button in the card action row'],
+    pencil: ['Edit', 'Open in Obsidian to edit'],
+    palette: ['Card color', 'Card color menu entry'],
+    share: ['Share', 'Share the card as an image'],
+    reset: ['Reset', 'Reset-to-default button in settings'],
+    close: ['Close', 'Close / clear popovers and inputs'],
+    upload: ['Upload image', 'Upload tile for the corner icon'],
+    clock: ['Time', 'Card time and sort by updated'],
+    calendar: ['Date', 'Card date, sort by created, date filter'],
+    check: ['Done', 'Copy success and selection feedback'],
+    flame: ['Streak', 'Streak badge on the review page'],
+    minus: ['Decrease', 'Stepper minus one'],
+    'arrow-down': ['Down', 'Descending item in the sort direction menu'],
+    'arrow-up': ['Up', 'Ascending item in the sort direction menu'],
+    'chevron-down': ['Expand', 'Dropdown / expand and collapse'],
+    'chevron-left': ['Previous', 'Previous card in review'],
+    'chevron-right': ['Next', 'Next card in review'],
+  } satisfies Record<ConfigurableIconName, readonly [name: string, desc: string]>,
+
+  /** Lucide icon search aliases (empty in en — ids are already English) */
+  iconAlias: (_id: string): readonly string[] => [],
 
   /** The body-length bins (indices match charBins in stats.ts); numbers come from charBin above */
   charBin,

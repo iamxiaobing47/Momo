@@ -815,21 +815,21 @@ export function sanitizeSavedFilters(value: unknown): SavedFilter[] {
   return out
 }
 
-/** 可覆写的语义图标名集合（sanitize 的键白名单；37 个，leaf 品牌位不在内） */
+/** 可覆写的语义图标名集合（sanitize 的键白名单；33 个，leaf 品牌位不在内） */
 const ICON_OVERRIDE_KEYS: ReadonlySet<string> = new Set<string>(CONFIGURABLE_ICON_NAMES)
 
 /**
  * 语义图标覆写表的归一（v0.9.36「每个图标可配置」）：只保留
  * 「合法语义名 → 库里存在的 id」的项。与 sanitizeSeen
  * 同一套思路（三道闸门），三处差别：
- * - **键也要过白名单**：合法键只有 CONFIGURABLE_ICON_NAMES（37 个，`leaf`
+ * - **键也要过白名单**：合法键只有 CONFIGURABLE_ICON_NAMES（33 个，`leaf`
  *   品牌位有自己的配置体系，不进本系统）；`__proto__` / 空名自然被挡；
  * - **值过 LUCIDE_ID_SET**：库里没有的 id（手改 / 版本升级后图标被改名）
  *   整条丢——留着会让渲染侧拿到一枚没有形状的空洞（iconPaths 的兜底是
  *   回落原形，但盘上留脏值只会让「恢复默认」之类的判断变糊涂）；
- * - 脏项**整条丢**而不是整表作废：用户配置 37 枚，手改坏一枚不该让其他 36 枚连坐。
+ * - 脏项**整条丢**而不是整表作废：用户配置 33 枚，手改坏一枚不该让其他 32 枚连坐。
  *
- * 稀疏表天然有上限（≤37 条），不需要额外计数截断。旧 data.json 没有这个键
+ * 稀疏表天然有上限（≤33 条），不需要额外计数截断。旧 data.json 没有这个键
  * → 空表（全 Momo 原形，升级后界面逐像素不变）。
  */
 export function sanitizeIconOverrides(value: unknown): IconOverrides {
